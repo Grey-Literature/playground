@@ -45,6 +45,8 @@ export default function App() {
   const [aitmMark, setAitmMark] = useState<string | null>(null);
   const [aitmSeal, setAitmSeal] = useState(false);
   const [aitmBusy, setAitmBusy] = useState(false);
+  const [lureResist, setLureResist] = useState(0);
+  const [lureFollow, setLureFollow] = useState(0);
   const [arcadeKey, setArcadeKey] = useState(0);
   const phaseRef = useRef<Phase>(reduced.current ? "terminal" : "intro");
   const cursor = useRef(reduced.current ? script.length : 0);
@@ -72,6 +74,8 @@ export default function App() {
     setAitmSeal(false);
     aitmSealRef.current = false;
     setAitmBusy(false);
+    setLureResist(0);
+    setLureFollow(0);
     courtRef.current = null;
     setCleared(false);
     clearedRef.current = false;
@@ -156,6 +160,8 @@ export default function App() {
     setAitmSeal(false);
     aitmSealRef.current = false;
     setAitmBusy(false);
+    setLureResist(0);
+    setLureFollow(0);
     setCleared(false);
     clearedRef.current = false;
     setQueue((q) => {
@@ -196,7 +202,7 @@ export default function App() {
     setAitmSeal(false);
   }, []);
 
-  const courtLog = useCallback((kind: "out" | "good" | "bad" | "ticket", text: string) => {
+  const courtLog = useCallback((kind: "out" | "good" | "bad" | "ticket" | "vendor" | "file", text: string) => {
     push([{ kind, text }]);
   }, [push]);
 
@@ -368,22 +374,30 @@ export default function App() {
         sealNote();
         return;
       }
+      if (word === "block" || word === "deny" || word === "reject") {
+        setLureResist((n) => n + 1);
+        return;
+      }
+      if (word === "accept" || word === "follow") {
+        setLureFollow((n) => n + 1);
+        return;
+      }
       if (word === "pass") {
         phaseRef.current = "arcade";
         setPhase("arcade");
         push([{
           kind: "out",
-          text: "COURT OPEN. Space starts clean Pong (empty middle). After a few volleys AiTM inserts on a random desk. ← → paddle. Continuous volley — no Space between returns. P / passkey seals.",
+          text: "COURT OPEN. Space starts clean Pong. A secure-portal lure will try to redirect you — block/deny resists, accept/follow walks in. Continuous volley after serve. ← → paddle. P passkey.",
         }]);
         return;
       }
-      if (word === "accept" || word === "deny" || word === "defend") {
-        push([{ kind: "out", text: "Wrong toolkit. seats, mark, passkey, pass, trace, ping." }]);
+      if (word === "defend") {
+        push([{ kind: "out", text: "Wrong toolkit. seats, mark, passkey, pass, trace, ping, block, accept." }]);
         return;
       }
     }
 
-    if (word === "accept" || word === "deny" || word === "defend" || word === "pass" || word === "seats" || word === "mark" || word === "passkey" || word === "seal" || word === "trace" || word === "ping") {
+    if (word === "accept" || word === "deny" || word === "defend" || word === "pass" || word === "seats" || word === "mark" || word === "passkey" || word === "seal" || word === "trace" || word === "ping" || word === "block" || word === "reject" || word === "follow") {
       push([{ kind: "out", text: "Nothing is waiting on this console." }]);
       return;
     }
@@ -457,6 +471,8 @@ export default function App() {
             armed={phase === "arcade"}
             markedId={aitmMark}
             sealArmed={aitmSeal}
+            resistNonce={lureResist}
+            followNonce={lureFollow}
             onConsumeSeal={consumeSeal}
             onMark={markSeat}
             onSpill={lose}

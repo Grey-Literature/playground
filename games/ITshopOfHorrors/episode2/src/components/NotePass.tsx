@@ -20,8 +20,10 @@ const PADDLE_H = 10;
 const NOTE_R = 7;
 const PLAYER_SPEED = 220;
 const CATCH_PAD_AFTER_STAMP = 10;
-/** Clean Pong exchanges before AiTM inserts into a random desk. */
+/** Clean Pong exchanges before an ignored lure completes the insert. */
 const PREAMBLE_EXCHANGES = 3;
+/** Extra exchanges bought by each successful block/deny of the portal lure. */
+const RESIST_BONUS = 2;
 
 export type CourtTelemetry = {
   fakeSeat: string;
@@ -34,6 +36,8 @@ export type CourtTelemetry = {
   inFlight: boolean;
   seats: AitmSeat[];
   copierPresent: boolean;
+  luring: boolean;
+  pendingFake: string;
 };
 
 type Flight =
@@ -96,6 +100,8 @@ export default function NotePass({
   armed,
   markedId,
   sealArmed,
+  resistNonce,
+  followNonce,
   onConsumeSeal,
   onMark,
   onSpill,
@@ -107,18 +113,23 @@ export default function NotePass({
   armed: boolean;
   markedId: string | null;
   sealArmed: boolean;
+  /** App increments when player block/deny/rejects the portal lure. */
+  resistNonce: number;
+  /** App increments when player accept/follows the portal lure. */
+  followNonce: number;
   onConsumeSeal: () => void;
   onMark: (id: string) => void;
   onSpill: () => void;
   onClear: () => void;
-  onLog: (kind: "out" | "good" | "bad" | "ticket", text: string) => void;
+  onLog: (kind: "out" | "good" | "bad" | "ticket" | "vendor" | "file", text: string) => void;
   onTelemetry: (state: CourtTelemetry) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paneRef = useRef<HTMLElement>(null);
   const reduced = useRef(prefersReduced());
 
-  // Start clean — no attacker until preamble ends.
+  // Pending attacker desk chosen up front; seats stay clean until lure completes.
+  const pendingFake = useRef(pickFake());
   const fakeId = useRef("");
   const seats = useRef(seatsClean());
   const desks = useRef(deskGeom(seats.current));
@@ -132,6 +143,13 @@ export default function NotePass({
   markedRef.current = markedId;
   sealArmedRef.current = sealArmed;
 
+  const resistSeen = useRef(0);
+  const followSeen = useRef(0);
+  const resistNonceRef = useRef(resistNonce);
+  const followNonceRef = useRef(followNonce);
+  resistNonceRef.current = resistNonce;
+  followNonceRef.current = followNonce;
+
   const sim = useRef({
     playerX: W / 2,
     left: false,
@@ -143,13 +161,12 @@ export default function NotePass({
     stamps: 0,
     charges: PASSKEY_MAX,
     unmasked: false,
-    /** Completed up-legs that bounced off the player (continuous volley count). */
     exchanges: 0,
-    /** Exchanges after the copier appeared (for MFA beat). */
     threatExchanges: 0,
     flash: 0,
     shatter: 0,
     insertFlash: 0,
+    lureGlow: 0,
     hudMsg: "",
     hudT: 0,
     ended: false,
@@ -160,6 +177,8 @@ export default function NotePass({
     serveSealed: false,
     copierPresent: false,
     served: false,
+    luring: false,
+    insertAt: PREAMBLE_EXCHANGES,
   });
 
   const [hud, setHud] = useState({
@@ -169,12 +188,13 @@ export default function NotePass({
     msg: "pass opens the court. Space starts clean Pong.",
     inFlight: false,
     copierPresent: false,
+    luring: false,
   });
 
   const emitTelemetry = () => {
     const s = sim.current;
     onTelemetry({
-      fakeSeat: fakeId.current,
+      fakeSeat: fakeId.current || pendingFake.current,
       unmasked: s.unmasked,
       stamps: s.stamps,
       charges: s.charges,
@@ -184,6 +204,8 @@ export default function NotePass({
       inFlight: s.flight.kind !== "idle",
       seats: seats.current,
       copierPresent: s.copierPresent,
+      luring: s.luring,
+      pendingFake: pendingFake.current,
     });
   };
 
@@ -243,22 +265,68 @@ export default function NotePass({
       onClear();
     };
 
-    const insertCopier = () => {
+    const pendingIndex = () => AITM_SEATS.findIndex((d) => d.id === pendingFake.current);
+
+    const startLure = () => {
+      const s = sim.current;
+      if (s.luring || s.copierPresent) return;
+      s.luring = true;
+      s.lureGlow = 1;
+      const id = pendingFake.current;
+      showHud(`SECURE PORTAL? · desk ${id}`, 2.2);
+      onLog("vendor", `Inkqueue Accounts: Your session needs a secure portal. Continue through desk ${id}.`);
+      onLog("file", `REDIRECT    https://accounts.inkqneue.io/reset    (one letter off)`);
+      onLog("out", "block / deny resists the lure. accept / follow walks traffic into the proxy.");
+      emitTelemetry();
+    };
+
+    const insertCopier = (reason: "ignored" | "followed" | "forced") => {
       const s = sim.current;
       if (s.copierPresent) return;
-      const id = pickFake();
+      const id = pendingFake.current;
       fakeId.current = id;
       seats.current = seatsWithFake(id);
       desks.current = deskGeom(seats.current);
       const fi = fakeIndex();
       s.copierX = desks.current[fi]!.cx;
       s.copierPresent = true;
+      s.luring = false;
       s.insertFlash = reduced.current ? 0.4 : 1.2;
       s.threatExchanges = 0;
-      showHud(`AiTM INSERTED · desk ${id}`, 2);
-      onLog("bad", `A middle hop just appeared on desk ${id}. One host is one letter off.`);
-      onLog("out", "Clean volley still wins. mark outlines a reach band. passkey shatters him.");
+      const why =
+        reason === "followed"
+          ? "You followed the portal. Traffic is on the relay."
+          : reason === "forced"
+            ? "The redirect completed. Middle hop is live."
+            : "Lure ignored long enough — the proxy slid into the path.";
+      showHud(`AiTM IN PATH · desk ${id}`, 2);
+      onLog("bad", `${why} Desk ${id} hosts accounts.inkqneue.io.`);
+      onLog("out", "Clean return still wins. mark outlines a reach band. passkey shatters him.");
       emitTelemetry();
+    };
+
+    const resistLure = () => {
+      const s = sim.current;
+      if (!s.luring || s.copierPresent) {
+        onLog("out", s.copierPresent ? "He's already in the path." : "No portal lure is up yet.");
+        return;
+      }
+      s.insertAt += RESIST_BONUS;
+      s.lureGlow = 0.35;
+      showHud("LURE BLOCKED · bought time", 1.6);
+      onLog("good", `Portal blocked. Insert delayed (needs ${s.insertAt} exchanges; at ${s.exchanges}).`);
+      emitTelemetry();
+    };
+
+    const followLure = () => {
+      const s = sim.current;
+      if (s.copierPresent) {
+        onLog("out", "Already on the relay path.");
+        return;
+      }
+      if (!s.luring) startLure();
+      onLog("bad", "ACCEPTED. You steered the session into the look-alike portal.");
+      insertCopier("followed");
     };
 
     const takeSeal = () => {
@@ -341,9 +409,12 @@ export default function NotePass({
         return;
       }
 
-      // Preamble: after enough clean exchanges, insert AiTM on the next upward leg.
-      if (!s.copierPresent && s.exchanges >= PREAMBLE_EXCHANGES) {
-        insertCopier();
+      // Preamble: advertise the lure, then insert if ignored long enough.
+      if (!s.copierPresent && !s.luring && s.exchanges >= 1) {
+        startLure();
+      }
+      if (!s.copierPresent && s.luring && s.exchanges >= s.insertAt) {
+        insertCopier("ignored");
       }
 
       // Continuous Pong — bounce straight back up (no Space).
@@ -357,8 +428,19 @@ export default function NotePass({
       s.flash = Math.max(0, s.flash - dt);
       s.shatter = Math.max(0, s.shatter - dt);
       s.insertFlash = Math.max(0, s.insertFlash - dt);
+      if (s.luring) s.lureGlow = 0.45 + 0.55 * Math.abs(Math.sin(now / 280));
       s.hudT = Math.max(0, s.hudT - dt);
       if (s.hudT <= 0) s.hudMsg = "";
+
+      // App-driven lure verbs
+      if (resistNonceRef.current > resistSeen.current) {
+        resistSeen.current = resistNonceRef.current;
+        resistLure();
+      }
+      if (followNonceRef.current > followSeen.current) {
+        followSeen.current = followNonceRef.current;
+        followLure();
+      }
 
       if (armedRef.current) {
         if (s.left) s.playerX -= PLAYER_SPEED * dt;
@@ -406,6 +488,15 @@ export default function NotePass({
       s.note.x += s.note.vx * dt;
       s.note.y += s.note.vy * dt;
 
+      // Soft lane pull while the portal lure is up — traffic drifts toward the fake ORIGIN.
+      if (s.luring && !s.copierPresent && flight.kind === "up") {
+        const pi = pendingIndex();
+        if (pi >= 0) {
+          const tx = desks.current[pi]!.cx;
+          s.note.vx += (tx - s.note.x) * 0.55 * dt;
+        }
+      }
+
       if (s.note.x < NOTE_R + 4) {
         s.note.x = NOTE_R + 4;
         s.note.vx = Math.abs(s.note.vx);
@@ -419,7 +510,7 @@ export default function NotePass({
         const afterHold = !!flight.afterHold;
         const midY = reach.midY;
 
-        // Copier only exists after preamble insert
+        // Copier only exists after the lure succeeds
         if (s.copierPresent && !afterHold && !flight.clearedMiddle && s.note.vy < 0 && s.note.y <= midY + 10 && s.note.y >= midY - 16) {
           const half = PADDLE_W / 2 + 6 + (s.stamps >= 1 ? CATCH_PAD_AFTER_STAMP : 0);
           const hit = Math.abs(s.note.x - s.copierX) < half;
@@ -533,7 +624,9 @@ export default function NotePass({
       ctx.fillText(
         s.copierPresent
           ? "RELAY · ←→ paddle · P passkey · continuous volley"
-          : "CLEAN PONG · Space start · ←→ · no one in the middle",
+          : s.luring
+            ? "LURE · secure portal glowing · block resists · accept follows"
+            : "CLEAN PONG · Space start · ←→ · no one in the middle",
         12,
         16,
       );
@@ -575,12 +668,15 @@ export default function NotePass({
       desks.current.forEach((d) => {
         const isFake = !!d.seat.fake;
         const shown = s.unmasked && isFake;
-        const host = d.seat.label.replace("accounts.", "");
-        const dim = !s.copierPresent;
-        ctx.fillStyle = shown ? "#2a1410" : dim ? "#161a16" : "#1c221c";
+        const isLure = s.luring && !s.copierPresent && d.seat.id === pendingFake.current;
+        const host = isLure ? "inkqneue.io" : d.seat.label.replace("accounts.", "");
+        const dim = !s.copierPresent && !isLure;
+        ctx.fillStyle = shown ? "#2a1410" : isLure ? "#2a2410" : dim ? "#161a16" : "#1c221c";
         ctx.fillRect(d.x, d.y, d.w, d.h);
-        ctx.strokeStyle = shown ? "#ff5100" : dim ? "#2a322a" : "#3a4a40";
+        ctx.strokeStyle = shown ? "#ff5100" : isLure ? `rgba(239,227,57,${0.4 + s.lureGlow * 0.6})` : dim ? "#2a322a" : "#3a4a40";
+        ctx.lineWidth = isLure ? 2 : 1;
         ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
+        ctx.lineWidth = 1;
         ctx.fillStyle = shown ? "#4a2018" : "#243028";
         ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, 10);
         ctx.fillStyle = shown ? "#ff5100" : "#6a756f";
@@ -608,10 +704,15 @@ export default function NotePass({
         ctx.fillStyle = shown ? "#ff5100" : "#c8d6cf";
         ctx.font = "9px \"Share Tech Mono\", monospace";
         ctx.fillText(d.seat.id, d.x + 20, d.y + 9);
-        ctx.fillStyle = shown ? "#ffb347" : dim ? "#4a5a50" : "#8ecf9a";
+        ctx.fillStyle = shown ? "#ffb347" : isLure ? "#efe339" : dim ? "#4a5a50" : "#8ecf9a";
         ctx.font = "8px \"Share Tech Mono\", monospace";
         const short = host.length > 10 ? `${host.slice(0, 9)}…` : host;
-        ctx.fillText(dim ? "idle" : short, d.x + 5, d.y + 23);
+        ctx.fillText(isLure ? short : dim ? "idle" : short, d.x + 5, d.y + 23);
+        if (isLure) {
+          ctx.fillStyle = "#efe339";
+          ctx.font = "7px \"Share Tech Mono\", monospace";
+          ctx.fillText("portal?", d.x + 4, d.y + d.h - 4);
+        }
       });
 
       if (s.copierPresent) {
@@ -679,6 +780,7 @@ export default function NotePass({
           charges: s.charges,
           unmasked: s.unmasked,
           copierPresent: s.copierPresent,
+          luring: s.luring,
           msg: s.hudMsg
             || (!armedRef.current
               ? "pass opens the court."
@@ -686,7 +788,9 @@ export default function NotePass({
                 ? (s.served ? "Space restarts. ← → paddle." : "Space starts clean Pong. ← → paddle.")
                 : s.copierPresent
                   ? "Volley live — land a clean return."
-                  : "Clean Pong — AiTM hasn't inserted yet."),
+                  : s.luring
+                    ? "Portal lure up — block resists, accept follows."
+                    : "Clean Pong — wait for the lure."),
           inFlight: s.flight.kind !== "idle",
         });
       }
@@ -735,7 +839,7 @@ export default function NotePass({
       window.removeEventListener("keyup", onKey);
       canvas.removeEventListener("click", onClick);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- court mounts once per key
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- court mounts once per key; nonces via refs
   }, []);
 
   return (

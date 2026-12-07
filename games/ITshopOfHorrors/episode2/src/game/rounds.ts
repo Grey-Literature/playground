@@ -259,6 +259,8 @@ export function helpFor(round: Round | undefined): string {
     "ping       last return time (relayed reads ~350ms slower)",
     "passkey    arm next upward hit as sealed (uses a charge; P in the pane)",
     "seal       same as passkey",
+    "block      resist the secure-portal lure (deny/reject same)",
+    "accept     follow the lure into the proxy (follow same)",
     "pass       open the court — Space starts clean Pong; volley stays continuous",
   ].join("\n");
 }

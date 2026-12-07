@@ -69,3 +69,7 @@ Playtest: harden AiTM copier chase (less lag, stickier mirror, faster ramp, wide
 ## 2026-12-07 (America/Chicago) · Note
 
 Playtest: clean-Pong preamble (empty middle), AiTM inserts on a random desk mid-volley, continuous returns (no Space between hits).
+
+## 2026-12-07 (America/Chicago) · Note
+
+Playtest: AiTM must lure — secure-portal invite + glowing desk; block resists, accept follows; ignored lure still inserts.
