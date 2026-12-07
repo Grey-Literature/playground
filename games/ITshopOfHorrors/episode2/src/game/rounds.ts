@@ -254,12 +254,12 @@ export function helpFor(round: Round | undefined): string {
   return [
     ...shared,
     "seats      print the classroom desk labels",
-    "mark ID    outline that desk's reach band (assist only; click works too)",
-    "trace      last hop path after a rally",
+    "mark ID    outline that desk's reach band (assist only; after AiTM inserts)",
+    "trace      last hop path after a return",
     "ping       last return time (relayed reads ~350ms slower)",
-    "passkey    arm next serve as sealed (uses a charge; P in the pane)",
+    "passkey    arm next upward hit as sealed (uses a charge; P in the pane)",
     "seal       same as passkey",
-    "pass       open the court — Space serves between terminal looks",
+    "pass       open the court — Space starts clean Pong; volley stays continuous",
   ].join("\n");
 }
 

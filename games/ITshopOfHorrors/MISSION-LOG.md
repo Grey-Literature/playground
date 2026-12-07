@@ -65,3 +65,7 @@ Playtest: fix SERVER overflow / WAF-looking gates; arrows-only paddle so WASD do
 ## 2026-12-07 (America/Chicago) · Note
 
 Playtest: harden AiTM copier chase (less lag, stickier mirror, faster ramp, wider reach after stamp 1).
+
+## 2026-12-07 (America/Chicago) · Note
+
+Playtest: clean-Pong preamble (empty middle), AiTM inserts on a random desk mid-volley, continuous returns (no Space between hits).

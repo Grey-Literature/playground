@@ -373,7 +373,7 @@ export default function App() {
         setPhase("arcade");
         push([{
           kind: "out",
-          text: "COURT OPEN. ← → paddle only (WASD free for the CLI). Space serves. P / passkey arms a sealed serve.",
+          text: "COURT OPEN. Space starts clean Pong (empty middle). After a few volleys AiTM inserts on a random desk. ← → paddle. Continuous volley — no Space between returns. P / passkey seals.",
         }]);
         return;
       }
@@ -427,8 +427,8 @@ export default function App() {
         ? "left and right turn, up thrusts, space fires"
         : phase === "arcade" && offer?.id === "aitm"
           ? aitmBusy
-            ? "rally live — ← → only (type in CLI when idle)"
-            : "Space serves · ← → paddle · type passkey/seats in CLI"
+            ? "volley live — ← → paddle · type when you can"
+            : "Space starts clean Pong · AiTM inserts mid-volley"
           : undefined;
 
   const lessonLead =
