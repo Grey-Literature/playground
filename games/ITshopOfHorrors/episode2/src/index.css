@@ -273,6 +273,15 @@ button {
   border: 1px solid #243028;
 }
 
+.inbound.classroom .inbound-top {
+  color: var(--crt-amber);
+}
+
+.classroom-field {
+  background: #12160f;
+  border-color: #3a3226;
+}
+
 .inbound-note {
   margin: 8px 0 0;
   color: var(--dim);

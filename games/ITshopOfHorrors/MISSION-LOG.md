@@ -25,3 +25,23 @@ Intimidated, but in. First real Cursor Project session on Episode 2, running on 
 **Next**
 - Answer the creative-direction questions when they land.
 - Then build AiTM as the second arcade pane, plugged into the same terminal / queue / infection loop. No Episode 1 edits. No egg proposals until a substantial feature actually needs one.
+
+## 2026-12-06 (America/Chicago) · Mission: AiTM build started
+
+Creative direction locked. Building mini-game 2 now — Episode 1 still hands-off, Trojan stays as-is.
+
+**Answers I locked**
+1. Tone: same CRT menace; arcade metaphor matches the threat.
+2. Terminal verbs: AiTM-specific (`seats` / `mark` / `passkey` / `pass`), not accept/deny/defend.
+3. Win: spot the look-alike desk **and** passkey (both).
+4. Lose: soft lesson card like Trojan; lamp = MAIL.
+5. Difficulty: medium — tough but spotable without ITOps/ITSec.
+6. Ticket: email that a made-up SaaS (Inkqueue) password expired; phishing reset portal.
+7. Look: school notes / classroom note-passing inside the CRT bezel (not the Trojan void-field).
+8. Order: AiTM next; Trojan complete.
+9. Hostile-only this slice.
+10. Scope: arcade + new verbs + ticket copy in one pass; iterate after.
+
+**This mission**
+- Wire `aitm` into `QUEUE` after trojan, new `NotePass` arcade, round→arcade switch in `App.tsx`.
+- Learning: Cursor Project worker turning locked answers into a playable slice on the self-hosted checkout.

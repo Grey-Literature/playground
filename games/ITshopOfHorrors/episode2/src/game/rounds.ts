@@ -253,7 +253,7 @@ export function helpFor(round: Round | undefined): string {
     ...shared,
     "seats      print the classroom desk labels",
     "mark ID    mark the look-alike middle desk (or Enter in the pane)",
-    "passkey    seal the note so the photocopier cannot stamp it",
+    "passkey    seal the note so the photocopier cannot stamp it (P in the pane)",
     "seal       same as passkey",
     "pass       open the hand-off on the right",
   ].join("\n");

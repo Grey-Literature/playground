@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Inbound, { type InboundStatus, type KillHow } from "@/components/Inbound";
 import LessonCard from "@/components/LessonCard";
+import NotePass from "@/components/NotePass";
 import StatusBoard from "@/components/StatusBoard";
 import Terminal from "@/components/Terminal";
 import { breached } from "@/game/containment";
-import { cpuAddedLines, HELP, introScript, loseLines, pace, QUEUE, ROUNDS, vmLines, winLines } from "@/game/rounds";
+import {
+  AITM_FAKE_SEAT,
+  AITM_SEATS,
+  cpuAddedLines,
+  handoffScript,
+  helpFor,
+  introScript,
+  loseLines,
+  pace,
+  QUEUE,
+  ROUNDS,
+  seatsListing,
+  vmLines,
+  winLines,
+} from "@/game/rounds";
 import { line, lines, SYSTEMS, type LogDraft, type LogLine, type Round, type SystemId } from "@/game/types";
 
-type Phase = "intro" | "terminal" | "defend" | "lesson";
+type Phase = "intro" | "terminal" | "arcade" | "lesson";
+type WinHow = KillHow | "passkeyed";
 
 function prefersReduced() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -27,6 +43,9 @@ export default function App() {
   const [card, setCard] = useState<Round | null>(null);
   const [log, setLog] = useState<LogLine[]>(() => (reduced.current ? lines(introScript(first)) : []));
   const [tick, setTick] = useState(0);
+  const [aitmMark, setAitmMark] = useState<string | null>(null);
+  const [aitmSeal, setAitmSeal] = useState(false);
+  const [arcadeKey, setArcadeKey] = useState(0);
   const phaseRef = useRef<Phase>(reduced.current ? "terminal" : "intro");
   const cursor = useRef(reduced.current ? script.length : 0);
   const queueRef = useRef(queue);
@@ -35,6 +54,10 @@ export default function App() {
   vcpuRef.current = vcpu;
   const clearedRef = useRef(cleared);
   clearedRef.current = cleared;
+  const aitmMarkRef = useRef(aitmMark);
+  aitmMarkRef.current = aitmMark;
+  const aitmSealRef = useRef(aitmSeal);
+  aitmSealRef.current = aitmSeal;
 
   const push = useCallback((rows: LogDraft[]) => {
     setLog((prev) => [...prev, ...rows.map((row) => line(row.kind, row.text))]);
@@ -44,6 +67,23 @@ export default function App() {
   const offer = offerId ? ROUNDS[offerId] : undefined;
   const offerRef = useRef(offer);
   offerRef.current = offer;
+
+  const advanceQueue = useCallback(() => {
+    setAitmMark(null);
+    setAitmSeal(false);
+    setCleared(false);
+    clearedRef.current = false;
+    setStepMs(1900);
+    setArcadeKey((n) => n + 1);
+    let handed: Round | undefined;
+    setQueue((q) => {
+      const next = q.slice(1);
+      handed = next[0] ? ROUNDS[next[0]] : undefined;
+      queueRef.current = next;
+      return next;
+    });
+    if (handed) push(handoffScript(handed));
+  }, [push]);
 
   useEffect(() => {
     if (phaseRef.current !== "intro") return;
@@ -82,26 +122,43 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [script, push]);
 
-  const win = useCallback((how: KillHow) => {
+  const win = useCallback((how: WinHow) => {
     const round = offerRef.current;
-    if (!round || phaseRef.current !== "defend") return;
+    if (!round || phaseRef.current !== "arcade") return;
     phaseRef.current = "terminal";
-    const cpuReady = vcpuRef.current >= 2;
-    setHunger((n) => Math.min(5, n + 1));
-    setCleared(true);
-    clearedRef.current = true;
-    if (cpuReady) setQueue([]);
     setPhase("terminal");
-    push(winLines(round, how, cpuReady));
-  }, [push]);
+    setHunger((n) => Math.min(5, n + 1));
+
+    if (round.id === "trojan") {
+      const cpuReady = vcpuRef.current >= 2;
+      const moreQueued = queueRef.current.length > 1;
+      setCleared(true);
+      clearedRef.current = true;
+      push(winLines(round, how === "passkeyed" ? "sealed" : how, { cpuReady, moreQueued }));
+      if (cpuReady) advanceQueue();
+      return;
+    }
+
+    const moreQueued = queueRef.current.length > 1;
+    push(winLines(round, "passkeyed", { moreQueued }));
+    advanceQueue();
+  }, [advanceQueue, push]);
 
   const lose = useCallback(() => {
     const round = offerRef.current;
-    if (!round || (phaseRef.current !== "terminal" && phaseRef.current !== "defend")) return;
+    if (!round || (phaseRef.current !== "terminal" && phaseRef.current !== "arcade")) return;
     phaseRef.current = "lesson";
     setCard(round);
     setInfected((prev) => (prev.includes(round.infects) ? prev : [...prev, round.infects]));
-    setQueue((q) => q.slice(1));
+    setAitmMark(null);
+    setAitmSeal(false);
+    setCleared(false);
+    clearedRef.current = false;
+    setQueue((q) => {
+      const next = q.slice(1);
+      queueRef.current = next;
+      return next;
+    });
     setPhase("lesson");
   }, []);
 
@@ -109,9 +166,39 @@ export default function App() {
     if (!card || phaseRef.current !== "lesson") return;
     phaseRef.current = "terminal";
     setPhase("terminal");
-    push(loseLines(card, true));
+    const moreQueued = queueRef.current.length > 0;
+    push(loseLines(card, moreQueued));
+    const next = queueRef.current[0] ? ROUNDS[queueRef.current[0]] : undefined;
+    if (next) push(handoffScript(next));
     setCard(null);
+    setArcadeKey((n) => n + 1);
   }, [card, push]);
+
+  const markSeat = useCallback((id: string) => {
+    setAitmMark(id);
+    if (phaseRef.current !== "terminal" && phaseRef.current !== "arcade") return;
+    if (id === AITM_FAKE_SEAT) {
+      push([{ kind: "good", text: `MARKED ${id}. That host is one letter off. passkey the note (or press P).` }]);
+    } else {
+      push([{ kind: "bad", text: `MARKED ${id}. That desk matches the real host. The photocopier is still somewhere else.` }]);
+    }
+  }, [push]);
+
+  const sealNote = useCallback(() => {
+    if (aitmSealRef.current) {
+      push([{ kind: "out", text: "Passkey is already bound to this note." }]);
+      return;
+    }
+    aitmSealRef.current = true;
+    setAitmSeal(true);
+    if (phaseRef.current !== "terminal" && phaseRef.current !== "arcade") return;
+    push([{
+      kind: "good",
+      text: aitmMarkRef.current === AITM_FAKE_SEAT
+        ? "PASSKEY BOUND. The note only opens at the real server desk."
+        : "PASSKEY BOUND. Still mark the look-alike middle desk or the kid keeps a copy.",
+    }]);
+  }, [push]);
 
   function onSubmit(raw: string) {
     const text = raw.trim();
@@ -123,7 +210,7 @@ export default function App() {
     const round = offerRef.current;
 
     if (word === "help") {
-      push([{ kind: "out", text: HELP }]);
+      push([{ kind: "out", text: helpFor(round) }]);
       return;
     }
     if (word === "status") {
@@ -138,6 +225,14 @@ export default function App() {
       ]);
       return;
     }
+    if (word === "inspect" && (arg === "seats" || arg === "desk" || arg === "desks")) {
+      if (round?.id !== "aitm") {
+        push([{ kind: "out", text: "No classroom on this ticket." }]);
+        return;
+      }
+      push([{ kind: "out", text: seatsListing() }]);
+      return;
+    }
     if (word === "whois" || word === "verify" || word === "inspect") {
       if (!round) {
         push([{ kind: "out", text: "Nothing is waiting on this console." }]);
@@ -146,11 +241,17 @@ export default function App() {
       push([{ kind: "out", text: round.intel[word] }]);
       return;
     }
+
+    // --- Trojan-only guest / CPU path (still available while that ticket is open)
     if (word === "vm" || word === "guest") {
+      if (round && round.id !== "trojan" && !clearedRef.current) {
+        push([{ kind: "out", text: "No guest tooling on this ticket. seats / mark / passkey / pass." }]);
+        return;
+      }
       push(vmLines(vcpuRef.current));
       return;
     }
-    if (word === "cpu" && arg === "" ) {
+    if (word === "cpu" && arg === "") {
       push([
         { kind: "out", text: `CPU ${vcpuRef.current < 2 ? 98 : 31}%    vCPU ${vcpuRef.current}` },
         { kind: "out", text: vcpuRef.current < 2 ? "cpu add gives the guest another processor." : "The guest has the processor it was missing." },
@@ -168,38 +269,94 @@ export default function App() {
       }
       vcpuRef.current = 2;
       setVcpu(2);
-      const threatStillLive = !clearedRef.current;
-      if (!threatStillLive) setQueue([]);
-      push(cpuAddedLines(offerRef.current, threatStillLive));
+      const threatStillLive = !!(offerRef.current?.id === "trojan" && !clearedRef.current);
+      const finishingTrojan = offerRef.current?.id === "trojan" && clearedRef.current;
+      const moreQueued = finishingTrojan ? queueRef.current.length > 1 : queueRef.current.length > 1;
+      push(cpuAddedLines(offerRef.current, threatStillLive, moreQueued));
+      if (finishingTrojan) advanceQueue();
       return;
     }
-    if (word === "accept" || word === "deny" || word === "defend") {
-      if (!round || clearedRef.current) {
-        push([{ kind: "out", text: "Nothing is inbound." }]);
+
+    // --- Trojan arcade verbs
+    if (round?.id === "trojan" || (!round && word === "accept")) {
+      if (word === "accept" || word === "deny" || word === "defend") {
+        if (!round || clearedRef.current) {
+          push([{ kind: "out", text: "Nothing is inbound." }]);
+          return;
+        }
+      }
+      if (word === "accept") {
+        setStepMs((ms) => (ms <= 900 ? ms : 900));
+        push([{
+          kind: "out",
+          text: stepMs <= 900
+            ? "It's already coming as fast as the invitation allows."
+            : "ACCEPTED. You invited it in. It is coming faster. defend to arm.",
+        }]);
+        return;
+      }
+      if (word === "deny") {
+        setStepMs((ms) => (ms < 1900 ? ms : 2600));
+        push([{ kind: "out", text: "DENIED. The chat is closed. The file is still crossing. defend to arm." }]);
+        return;
+      }
+      if (word === "defend") {
+        if (!round || clearedRef.current) {
+          push([{ kind: "out", text: "Nothing is inbound." }]);
+          return;
+        }
+        phaseRef.current = "arcade";
+        setPhase("arcade");
+        push([{ kind: "out", text: "ARMED. It's on the right. Turn, thrust, fire. Hit the center to blow it sealed." }]);
         return;
       }
     }
-    if (word === "accept") {
-      setStepMs((ms) => {
-        if (ms <= 900) return ms;
-        return 900;
-      });
-      push([{ kind: "out", text: stepMs <= 900
-        ? "It's already coming as fast as the invitation allows."
-        : "ACCEPTED. You invited it in. It is coming faster. defend to arm." }]);
+
+    // --- AiTM verbs
+    if (round?.id === "aitm") {
+      if (word === "seats" || (word === "inspect" && arg === "seats")) {
+        push([{ kind: "out", text: seatsListing() }]);
+        return;
+      }
+      if (word === "mark") {
+        if (!arg) {
+          push([{ kind: "out", text: "mark needs a desk id. try mark B2 — or seats first." }]);
+          return;
+        }
+        const seat = AITM_SEATS.find(
+          (s) => s.id.toLowerCase() === arg || s.label.toLowerCase() === arg || s.label.toLowerCase().includes(arg),
+        );
+        if (!seat) {
+          push([{ kind: "out", text: "No desk matches. seats lists them." }]);
+          return;
+        }
+        markSeat(seat.id);
+        return;
+      }
+      if (word === "passkey" || word === "seal") {
+        sealNote();
+        return;
+      }
+      if (word === "pass") {
+        phaseRef.current = "arcade";
+        setPhase("arcade");
+        push([{
+          kind: "out",
+          text: "HAND-OFF OPEN. ← → pick a middle desk, Enter marks. passkey on the console. The note is already moving.",
+        }]);
+        return;
+      }
+      if (word === "accept" || word === "deny" || word === "defend") {
+        push([{ kind: "out", text: "Wrong toolkit. seats, mark, passkey, pass." }]);
+        return;
+      }
+    }
+
+    if (word === "accept" || word === "deny" || word === "defend" || word === "pass" || word === "seats" || word === "mark" || word === "passkey" || word === "seal") {
+      push([{ kind: "out", text: "Nothing is waiting on this console." }]);
       return;
     }
-    if (word === "deny") {
-      setStepMs((ms) => (ms < 1900 ? ms : 2600));
-      push([{ kind: "out", text: "DENIED. The chat is closed. The file is still crossing. defend to arm." }]);
-      return;
-    }
-    if (word === "defend") {
-      phaseRef.current = "defend";
-      setPhase("defend");
-      push([{ kind: "out", text: "ARMED. It's on the right. Turn, thrust, fire. Hit the center to blow it sealed." }]);
-      return;
-    }
+
     push([{ kind: "out", text: "No such command. help lists them." }]);
   }
 
@@ -209,13 +366,27 @@ export default function App() {
     ? "quiet"
     : phase === "lesson"
       ? "spilled"
-      : phase === "defend"
+      : phase === "arcade"
         ? "armed"
         : threatLive
           ? "inbound"
           : cleared || hunger > 0
             ? "detonated"
             : "clear";
+
+  const arcadeNotice =
+    phase === "intro"
+      ? "enter to skip"
+      : phase === "arcade" && offer?.id === "trojan"
+        ? "left and right turn, up thrusts, space fires"
+        : phase === "arcade" && offer?.id === "aitm"
+          ? "left and right pick a desk, enter marks, P passkeys"
+          : undefined;
+
+  const lessonLead =
+    card?.id === "aitm"
+      ? "Mail took the stamp. File what you learned."
+      : "The workstation took the gift. File what you learned.";
 
   return (
     <div className="bezel crt">
@@ -224,19 +395,34 @@ export default function App() {
         <Terminal
           lines={log}
           disabled={phase !== "terminal"}
-          notice={phase === "intro" ? "enter to skip" : phase === "defend" ? "left and right turn, up thrusts, space fires" : undefined}
+          notice={arcadeNotice}
           onSubmit={onSubmit}
         />
-        <Inbound
-          running={(phase === "terminal" && threatLive) || phase === "defend"}
-          armed={phase === "defend"}
-          pace={stepMs}
-          status={inboundStatus}
-          onSpill={lose}
-          onDetonate={win}
-        />
+        {offer?.id === "aitm" ? (
+          <NotePass
+            key={`aitm-${arcadeKey}`}
+            running={(phase === "terminal" && threatLive) || phase === "arcade"}
+            armed={phase === "arcade"}
+            markedId={aitmMark}
+            sealed={aitmSeal}
+            onMark={markSeat}
+            onSeal={sealNote}
+            onSpill={lose}
+            onClear={() => win("passkeyed")}
+          />
+        ) : (
+          <Inbound
+            key={`trojan-${arcadeKey}`}
+            running={(phase === "terminal" && threatLive) || phase === "arcade"}
+            armed={phase === "arcade"}
+            pace={stepMs}
+            status={inboundStatus}
+            onSpill={lose}
+            onDetonate={(how) => win(how)}
+          />
+        )}
         {phase === "lesson" && card && (
-          <LessonCard lesson={card.lesson} onFile={fileCard} />
+          <LessonCard lesson={card.lesson} lead={lessonLead} onFile={fileCard} />
         )}
       </div>
     </div>

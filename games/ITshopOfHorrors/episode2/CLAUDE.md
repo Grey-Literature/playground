@@ -2,7 +2,7 @@
 
 Episode 2 of this cabinet. Episode 1's `../src` and `../itshopofhorrors.html` stay as they shipped.
 
-Canon: `../episode2-initial-plan.md`. This folder is the Saturday slice: the T3 terminal, the round loop, the status board, and the Trojan round.
+Canon: `../episode2-initial-plan.md`. This folder is the jam slice: the T3 terminal, the round loop, the status board, the Trojan round, and the AiTM classroom hand-off.
 
 ## Build
 
@@ -17,6 +17,6 @@ From `games/ITshopOfHorrors`:
 
 - No API keys. No paid assets. Google Fonts are fine.
 - One committed HTML file, because GitHub Pages does not build.
-- The Trojan gift in this slice is hostile (`legit: false`). A real vendor is a later cut.
-- Infection threshold is 3 red systems, or the T3. The infected ending waits until more rounds can reach it.
+- The Trojan gift and the AiTM portal in this slice are hostile (`legit: false`). A real vendor is a later cut.
+- AiTM infects MAIL. Trojan infects WORKSTATION. Infection threshold is 3 red systems, or the T3.
 - No Episode 1 tint, no games-index card, no itch copy, and no sound in this slice.
