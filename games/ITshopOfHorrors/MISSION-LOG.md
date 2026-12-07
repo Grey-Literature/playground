@@ -49,3 +49,7 @@ Creative direction locked. Building mini-game 2 now — Episode 1 still hands-of
 ## 2026-12-07 (America/Chicago) · Note
 
 Liked the first AiTM run — asked for next-level interactivity ideas in both the classroom pane and the CLI (proposal only, no build yet).
+
+## 2026-12-07 (America/Chicago) · Note
+
+Pivoted toward the paddle-relay / Pong brief in `episode2-initial-plan.md` (AiTM rewrite; interactivity-package pick on hold).
