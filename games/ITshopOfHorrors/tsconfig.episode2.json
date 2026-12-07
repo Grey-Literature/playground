@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["episode2/src/*"]
+    }
+  },
+  "include": ["episode2/src", "vite.episode2.config.ts"]
+}
