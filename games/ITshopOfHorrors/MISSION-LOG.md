@@ -45,3 +45,7 @@ Creative direction locked. Building mini-game 2 now — Episode 1 still hands-of
 **This mission**
 - Wire `aitm` into `QUEUE` after trojan, new `NotePass` arcade, round→arcade switch in `App.tsx`.
 - Learning: Cursor Project worker turning locked answers into a playable slice on the self-hosted checkout.
+
+## 2026-12-07 (America/Chicago) · Note
+
+Liked the first AiTM run — asked for next-level interactivity ideas in both the classroom pane and the CLI (proposal only, no build yet).
