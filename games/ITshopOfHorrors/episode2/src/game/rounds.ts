@@ -84,11 +84,12 @@ const AITM: Round = {
 
 export const ROUNDS: Record<string, Round> = { trojan: TROJAN, aitm: AITM };
 
-/** Middle-row desk the photocopier kid stole. One letter off. */
-export const AITM_FAKE_SEAT = "B2";
-export const AITM_SEATS: { id: string; label: string; fake?: boolean }[] = [
+export type AitmSeat = { id: string; label: string; fake?: boolean };
+
+/** Desk shells — fake host is assigned per run in NotePass. */
+export const AITM_SEATS: AitmSeat[] = [
   { id: "B1", label: "accounts.inkqueue.io" },
-  { id: "B2", label: "accounts.inkqneue.io", fake: true },
+  { id: "B2", label: "accounts.inkqueue.io" },
   { id: "B3", label: "accounts.inkqueue.io" },
   { id: "B4", label: "accounts.inkqueue.io" },
 ];
@@ -141,9 +142,9 @@ export function winLines(
 ): LogDraft[] {
   if (round.id === "aitm") {
     const rows: LogDraft[] = [
-      { kind: "good", text: "LOOK-ALIKE MARKED. PASSKEY BOUND." },
-      { kind: "good", text: "The photocopier never got a stamp. The minpin 🛡️ ate the portal." },
-      { kind: "good", text: `${round.ticket.code} resolved. Tell them to change the password from a bookmark, not the mail.` },
+      { kind: "good", text: "CLEAN RALLY. No session stamp left in the middle." },
+      { kind: "good", text: "The minpin 🛡️ ate the relay portal." },
+      { kind: "good", text: `${round.ticket.code} resolved. Change the password from a bookmark, not the mail.` },
     ];
     rows.push(
       opts.moreQueued
@@ -204,8 +205,9 @@ export function loseLines(round: Round, moreQueued: boolean): LogDraft[] {
   const rows: LogDraft[] =
     round.id === "aitm"
       ? [
-          { kind: "bad", text: "The photocopier kept a stamped copy. Session stolen in transit." },
-          { kind: "bad", text: "The reset portal was a desk in the middle row, one letter off." },
+          { kind: "bad", text: "Three session stamps banked. STAMP COPIED ANYWAY." },
+          { kind: "bad", text: "Ordinary MFA does not stop a relay. Prefer passkeys / FIDO2. Revoke sessions." },
+          { kind: "bad", text: "The middle desk was one letter off. Filter mail like a cold call." },
           { kind: "bad", text: `${round.ticket.code} failed. ${round.infects.toUpperCase()} is INFECTED.` },
         ]
       : [
@@ -221,13 +223,13 @@ export function loseLines(round: Round, moreQueued: boolean): LogDraft[] {
   return rows;
 }
 
-export function seatsListing(): string {
+export function seatsListing(seats: AitmSeat[] = AITM_SEATS): string {
   return [
-    "CLASSROOM HAND-OFF",
-    "ROW A  YOU                 note: inkqueue password",
-    ...AITM_SEATS.map((seat) => `ROW B  desk ${seat.id}           ${seat.label}`),
+    "CLASSROOM RELAY COURT",
+    "ROW A  YOU                 paddle + folded note",
+    ...seats.map((seat) => `ROW B  desk ${seat.id}           ${seat.label}`),
     "ROW C  SERVER              accounts.inkqueue.io",
-    "One middle desk is a look-alike. mark it. passkey the note. then pass.",
+    "mark outlines a reach band (assist only). passkey arms a sealed serve. Space serves.",
   ].join("\n");
 }
 
@@ -252,10 +254,12 @@ export function helpFor(round: Round | undefined): string {
   return [
     ...shared,
     "seats      print the classroom desk labels",
-    "mark ID    mark the look-alike middle desk (or Enter in the pane)",
-    "passkey    seal the note so the photocopier cannot stamp it (P in the pane)",
+    "mark ID    outline that desk's reach band (assist only; click works too)",
+    "trace      last hop path after a rally",
+    "ping       last return time (relayed reads ~350ms slower)",
+    "passkey    arm next serve as sealed (uses a charge; P in the pane)",
     "seal       same as passkey",
-    "pass       open the hand-off on the right",
+    "pass       open the court — Space serves between terminal looks",
   ].join("\n");
 }
 

@@ -53,3 +53,7 @@ Liked the first AiTM run — asked for next-level interactivity ideas in both th
 ## 2026-12-07 (America/Chicago) · Note
 
 Pivoted toward the paddle-relay / Pong brief in `episode2-initial-plan.md` (AiTM rewrite; interactivity-package pick on hold).
+
+## 2026-12-07 (America/Chicago) · Mission: AiTM paddle relay
+
+Direction locked — rewriting NotePass as the relay rally. Win = clean rally (pre- or post-unmask). `mark` assist-only. 3rd stamp → teaching beat then soft MAIL lose. Ep1/Trojan hands-off.

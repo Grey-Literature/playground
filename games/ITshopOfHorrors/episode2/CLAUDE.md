@@ -2,7 +2,7 @@
 
 Episode 2 of this cabinet. Episode 1's `../src` and `../itshopofhorrors.html` stay as they shipped.
 
-Canon: `../episode2-initial-plan.md`. This folder is the jam slice: the T3 terminal, the round loop, the status board, the Trojan round, and the AiTM classroom hand-off.
+Canon: `../episode2-initial-plan.md`. This folder is the jam slice: the T3 terminal, the round loop, the status board, the Trojan round, and the AiTM paddle-relay classroom court.
 
 ## Build
 

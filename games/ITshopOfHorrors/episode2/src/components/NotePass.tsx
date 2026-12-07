@@ -1,52 +1,165 @@
 import { useEffect, useRef, useState } from "react";
-import { AITM_FAKE_SEAT, AITM_SEATS } from "@/game/rounds";
+import { AITM_SEATS, type AitmSeat } from "@/game/rounds";
 
 const W = 360;
 const H = 260;
-/** Seconds from arm to the note reaching the server if nobody intervenes. Medium. */
-const TRAVEL = 13;
 
-export type NoteStatus = "quiet" | "inbound" | "armed" | "spilled" | "cleared" | "clear";
+/** Tuning knobs — plan table. */
+const NOTE_TRIP_S = 2;
+const COPIER_REACH = 1;
+const COPIER_SPEED_BASE = 0.8;
+const COPIER_SPEED_GROW = 0.06;
+const MIRROR_LAG_S = 0.18;
+const RELAY_HOLD_S = 0.35;
+const STAMPS_TO_LOSE = 3;
+const PASSKEY_MAX = 2;
+const PADDLE_W = 56;
+const PADDLE_H = 10;
+const NOTE_R = 7;
+const PLAYER_SPEED = 220;
+
+export type CourtTelemetry = {
+  fakeSeat: string;
+  unmasked: boolean;
+  stamps: number;
+  charges: number;
+  lastHops: string[];
+  lastRttMs: number;
+  lastRelayed: boolean;
+  inFlight: boolean;
+  seats: AitmSeat[];
+};
+
+type Flight =
+  | { kind: "idle" }
+  | { kind: "up"; sealed: boolean; verify: boolean; afterHold?: boolean; clearedMiddle?: boolean }
+  | { kind: "hold"; sealed: boolean; verify: boolean; t: number }
+  | { kind: "down"; sealed: boolean; verify: boolean; relayed: boolean };
+
+function prefersReduced() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function pickFake(): string {
+  return AITM_SEATS[Math.floor(Math.random() * AITM_SEATS.length)]!.id;
+}
+
+function seatsWithFake(fakeId: string): AitmSeat[] {
+  return AITM_SEATS.map((seat) => ({
+    id: seat.id,
+    label: seat.id === fakeId ? "accounts.inkqneue.io" : "accounts.inkqueue.io",
+    fake: seat.id === fakeId,
+  }));
+}
+
+function deskGeom(seats: AitmSeat[]) {
+  const gap = 8;
+  const dw = (W - 32 - gap * 3) / 4;
+  const dh = 34;
+  const y = 112;
+  return seats.map((seat, i) => ({
+    seat,
+    i,
+    x: 16 + i * (dw + gap),
+    y,
+    w: dw,
+    h: dh,
+    cx: 16 + i * (dw + gap) + dw / 2,
+  }));
+}
 
 export default function NotePass({
   running,
   armed,
   markedId,
-  sealed,
+  sealArmed,
+  onConsumeSeal,
   onMark,
-  onSeal,
   onSpill,
   onClear,
+  onLog,
+  onTelemetry,
 }: {
   running: boolean;
   armed: boolean;
   markedId: string | null;
-  sealed: boolean;
+  /** App armed a sealed serve (passkey). */
+  sealArmed: boolean;
+  onConsumeSeal: () => void;
   onMark: (id: string) => void;
-  onSeal: () => void;
   onSpill: () => void;
   onClear: () => void;
+  onLog: (kind: "out" | "good" | "bad" | "ticket", text: string) => void;
+  onTelemetry: (state: CourtTelemetry) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const paneRef = useRef<HTMLElement>(null);
+  const reduced = useRef(prefersReduced());
+
+  const fakeId = useRef(pickFake());
+  const seats = useRef(seatsWithFake(fakeId.current));
+  const desks = useRef(deskGeom(seats.current));
+
   const runningRef = useRef(running);
   const armedRef = useRef(armed);
   const markedRef = useRef(markedId);
-  const sealedRef = useRef(sealed);
+  const sealArmedRef = useRef(sealArmed);
   runningRef.current = running;
   armedRef.current = armed;
   markedRef.current = markedId;
-  sealedRef.current = sealed;
+  sealArmedRef.current = sealArmed;
 
   const sim = useRef({
-    progress: 0,
-    cursor: 1,
-    ended: false,
+    playerX: W / 2,
+    left: false,
+    right: false,
+    copierX: W / 2,
+    mirrorQueue: [] as { t: number; x: number }[],
+    note: { x: W / 2, y: H - 36, vx: 0, vy: 0 },
+    flight: { kind: "idle" } as Flight,
+    stamps: 0,
+    charges: PASSKEY_MAX,
+    unmasked: false,
+    rally: 0,
     flash: 0,
-    armedAt: 0,
+    shatter: 0,
+    hudMsg: "",
+    hudT: 0,
+    ended: false,
+    lastHops: ["you", "accounts.inkqueue.io"] as string[],
+    lastRttMs: 0,
+    lastRelayed: false,
+    tripStart: 0,
+    serveSealed: false,
   });
 
-  const [hud, setHud] = useState({ progress: 0, cursor: 1 });
+  const [hud, setHud] = useState({
+    stamps: 0,
+    charges: PASSKEY_MAX,
+    unmasked: false,
+    msg: "pass opens the court. Space serves.",
+    inFlight: false,
+  });
+
+  const emitTelemetry = () => {
+    const s = sim.current;
+    onTelemetry({
+      fakeSeat: fakeId.current,
+      unmasked: s.unmasked,
+      stamps: s.stamps,
+      charges: s.charges,
+      lastHops: s.lastHops,
+      lastRttMs: s.lastRttMs,
+      lastRelayed: s.lastRelayed,
+      inFlight: s.flight.kind !== "idle",
+      seats: seats.current,
+    });
+  };
+
+  const showHud = (msg: string, hold = 1.6) => {
+    sim.current.hudMsg = msg;
+    sim.current.hudT = hold;
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -61,93 +174,277 @@ export default function NotePass({
     let raf = 0;
     let last = performance.now();
     let uiAt = 0;
+    emitTelemetry();
 
-    const finish = (how: "spill" | "clear") => {
+    const fakeIndex = () => desks.current.find((d) => d.seat.fake)?.i ?? 1;
+
+    const reachBounds = () => {
+      const fi = fakeIndex();
+      const lo = Math.max(0, fi - COPIER_REACH);
+      const hi = Math.min(desks.current.length - 1, fi + COPIER_REACH);
+      const left = desks.current[lo]!;
+      const right = desks.current[hi]!;
+      return { minX: left.x, maxX: right.x + right.w, midY: left.y + left.h / 2 };
+    };
+
+    const finishLose = () => {
       const s = sim.current;
       if (s.ended) return;
       s.ended = true;
-      if (how === "spill") onSpill();
-      else onClear();
+      s.flight = { kind: "idle" };
+      showHud("STAMP COPIED ANYWAY · check sessions · phishing-resistant MFA", 2.4);
+      onLog("bad", "STAMP COPIED ANYWAY. Ordinary MFA does not stop a relay.");
+      onLog("ticket", "Hint: revoke sessions. Prefer passkeys / FIDO2. Don't trust the mail link host.");
+      window.setTimeout(() => onSpill(), reduced.current ? 900 : 2200);
     };
 
-    const deskGeom = () => {
-      const gap = 8;
-      const dw = (W - 32 - gap * 3) / 4;
-      const dh = 36;
-      const y = 118;
-      return AITM_SEATS.map((seat, i) => ({
-        seat,
-        x: 16 + i * (dw + gap),
-        y,
-        w: dw,
-        h: dh,
-      }));
+    const finishWin = () => {
+      const s = sim.current;
+      if (s.ended) return;
+      s.ended = true;
+      s.flight = { kind: "idle" };
+      showHud("CLEAN RALLY · SESSION UNCOPIED", 1.8);
+      onClear();
     };
 
-    const step = (dt: number) => {
+    const endRally = (relayed: boolean, _sealed: boolean) => {
+      const s = sim.current;
+      const rtt = Math.round((performance.now() - s.tripStart));
+      s.lastRttMs = relayed ? rtt + 350 : rtt;
+      s.lastRelayed = relayed;
+      if (relayed) {
+        s.lastHops = ["you", `inkqneue-edge (${fakeId.current})`, "accounts.inkqueue.io"];
+      } else {
+        s.lastHops = ["you", "accounts.inkqueue.io"];
+        if (s.charges < PASSKEY_MAX) s.charges += 1;
+      }
+
+      // MFA beat on the second completed rally
+      if (s.rally === 2) {
+        showHud(relayed ? "MFA ✓" : "MFA ✓", 1.1);
+        onLog("good", "MFA ✓ — VERIFY IT'S YOU returned.");
+        if (relayed) {
+          window.setTimeout(() => {
+            if (s.ended) return;
+            showHud("STAMP COPIED ANYWAY", 1.8);
+            onLog("bad", "STAMP COPIED ANYWAY. The relay kept a session copy through MFA.");
+          }, reduced.current ? 400 : 1100);
+        }
+      }
+
+      if (!relayed) {
+        // Locked: pre-unmask clean OR post-unmask clean both win
+        finishWin();
+        return;
+      }
+
+      if (s.stamps >= STAMPS_TO_LOSE) {
+        finishLose();
+        return;
+      }
+
+      s.flight = { kind: "idle" };
+      s.note.x = s.playerX;
+      s.note.y = H - 36;
+      s.note.vx = 0;
+      s.note.vy = 0;
+      emitTelemetry();
+    };
+
+    const serve = () => {
+      const s = sim.current;
+      if (!armedRef.current || s.ended || s.flight.kind !== "idle") return;
+      const sealed = sealArmedRef.current && s.charges > 0;
+      if (sealArmedRef.current) {
+        if (s.charges > 0) {
+          s.charges -= 1;
+          s.serveSealed = true;
+          onConsumeSeal();
+        } else {
+          s.serveSealed = false;
+          onLog("out", "No passkey charges. Win a clean rally to refill.");
+        }
+      } else {
+        s.serveSealed = false;
+      }
+      const useSealed = sealed && s.serveSealed;
+      s.rally += 1;
+      const verify = s.rally === 2;
+      s.flight = { kind: "up", sealed: useSealed, verify };
+      s.tripStart = performance.now();
+      s.note.x = s.playerX;
+      s.note.y = H - 40;
+      const speed = (H - 80) / NOTE_TRIP_S;
+      // slight aim from paddle offset
+      s.note.vx = (Math.random() - 0.5) * 40;
+      s.note.vy = -speed;
+      emitTelemetry();
+    };
+
+    const step = (dt: number, now: number) => {
       const s = sim.current;
       if (s.ended || !runningRef.current) return;
       s.flash = Math.max(0, s.flash - dt);
+      s.shatter = Math.max(0, s.shatter - dt);
+      s.hudT = Math.max(0, s.hudT - dt);
+      if (s.hudT <= 0) s.hudMsg = "";
 
+      // Player paddle
       if (armedRef.current) {
-        if (s.armedAt === 0) s.armedAt = performance.now();
-        s.progress = Math.min(1, s.progress + dt / TRAVEL);
-
-        const desks = deskGeom();
-        const noteY = 220 - s.progress * 180;
-        const midY = desks[0].y + desks[0].h / 2;
-
-        // Crossing the middle row: if the look-alike is unmarked, the kid stamps it.
-        if (s.progress > 0.42 && s.progress < 0.55 && !markedRef.current) {
-          s.flash = 0.35;
+        if (s.left) s.playerX -= PLAYER_SPEED * dt;
+        if (s.right) s.playerX += PLAYER_SPEED * dt;
+        s.playerX = Math.max(PADDLE_W / 2 + 8, Math.min(W - PADDLE_W / 2 - 8, s.playerX));
+        s.mirrorQueue.push({ t: now, x: s.playerX });
+        while (s.mirrorQueue.length && now - s.mirrorQueue[0]!.t > MIRROR_LAG_S * 1000) {
+          s.mirrorQueue.shift();
         }
-        if (s.progress >= 0.5 && !markedRef.current) {
-          finish("spill");
-          return;
-        }
-        if (s.progress >= 0.5 && markedRef.current && markedRef.current !== AITM_FAKE_SEAT) {
-          finish("spill");
-          return;
-        }
+      }
 
-        // Reaching the server: need correct mark + passkey.
-        if (s.progress >= 1) {
-          if (markedRef.current === AITM_FAKE_SEAT && sealedRef.current) finish("clear");
-          else finish("spill");
-          return;
-        }
+      // Copier mirrors lagged player, clamped to reach
+      const reach = reachBounds();
+      const target = s.mirrorQueue[0]?.x ?? s.playerX;
+      const copierSpeed = PLAYER_SPEED * (COPIER_SPEED_BASE + COPIER_SPEED_GROW * Math.max(0, s.rally - 1));
+      const dx = target - s.copierX;
+      const stepX = Math.sign(dx) * Math.min(Math.abs(dx), copierSpeed * dt);
+      s.copierX = Math.max(reach.minX + PADDLE_W / 2, Math.min(reach.maxX - PADDLE_W / 2, s.copierX + stepX));
 
-        void noteY;
-        void midY;
-      } else if (!armedRef.current) {
-        s.armedAt = 0;
-        if (!markedRef.current && !sealedRef.current) s.progress = 0;
+      if (!armedRef.current || s.flight.kind === "idle") {
+        s.note.x = s.playerX;
+        s.note.y = H - 36;
+        return;
+      }
+
+      const flight = s.flight;
+
+      if (flight.kind === "hold") {
+        flight.t -= dt;
+        s.flash = 0.4;
+        if (flight.t <= 0) {
+          // Release toward server from copier desk, then return will come from him
+          const fi = fakeIndex();
+          s.note.x = desks.current[fi]!.cx;
+          s.note.y = desks.current[fi]!.y - 4;
+          const speed = (H - 80) / NOTE_TRIP_S;
+          s.note.vx = (s.playerX - s.note.x) * 0.15;
+          s.note.vy = -speed * 0.85;
+          s.flight = { kind: "up", sealed: false, verify: flight.verify, afterHold: true };
+        }
+        return;
+      }
+
+      s.note.x += s.note.vx * dt;
+      s.note.y += s.note.vy * dt;
+
+      // Walls
+      if (s.note.x < NOTE_R + 4) {
+        s.note.x = NOTE_R + 4;
+        s.note.vx = Math.abs(s.note.vx);
+      }
+      if (s.note.x > W - NOTE_R - 4) {
+        s.note.x = W - NOTE_R - 4;
+        s.note.vx = -Math.abs(s.note.vx);
+      }
+
+      if (flight.kind === "up") {
+        const afterHold = !!flight.afterHold;
+        const midY = reach.midY;
+        if (!afterHold && !flight.clearedMiddle && s.note.vy < 0 && s.note.y <= midY + 10 && s.note.y >= midY - 16) {
+          const half = PADDLE_W / 2 + 6;
+          const hit = Math.abs(s.note.x - s.copierX) < half;
+          if (hit) {
+            if (flight.sealed && !s.unmasked) {
+              s.shatter = reduced.current ? 0.2 : 0.55;
+              s.unmasked = true;
+              s.flight = { kind: "idle" };
+              s.note.vx = 0;
+              s.note.vy = 0;
+              s.note.x = s.playerX;
+              s.note.y = H - 36;
+              showHud("ORIGIN MISMATCH · COPIER UNMASKED", 2);
+              onLog("good", `ORIGIN MISMATCH. Desk ${fakeId.current} is the relay (inkqneue).`);
+              onLog("out", "He's marked. Land a clean rally he never touches.");
+              onMark(fakeId.current);
+              emitTelemetry();
+              return;
+            }
+            if (flight.sealed && s.unmasked) {
+              showHud("SEALED · NO COPY", 0.6);
+              flight.clearedMiddle = true;
+            } else {
+              s.stamps += 1;
+              s.flash = 0.45;
+              showHud(`STAMP ${s.stamps}/${STAMPS_TO_LOSE}`, 1.2);
+              onLog("bad", `Session stamp banked (${s.stamps}/${STAMPS_TO_LOSE}). The rally keeps going.`);
+              s.flight = { kind: "hold", sealed: false, verify: flight.verify, t: RELAY_HOLD_S };
+              emitTelemetry();
+              return;
+            }
+          }
+        }
+        if (!afterHold && s.note.y < midY - 18) flight.clearedMiddle = true;
+
+        // Reached server
+        if (s.note.y <= 58) {
+          const relayed = afterHold === true;
+          const speed = (H - 80) / NOTE_TRIP_S;
+          if (relayed) {
+            const fi = fakeIndex();
+            s.note.x = desks.current[fi]!.cx;
+            s.note.y = desks.current[fi]!.y + 8;
+          } else {
+            s.note.y = 58;
+            if (flight.sealed) {
+              showHud("ORIGIN OK", 0.8);
+              onLog("good", "ORIGIN OK. Sealed note reached the real server.");
+            }
+          }
+          s.note.vy = speed;
+          s.note.vx *= 0.4;
+          s.flight = {
+            kind: "down",
+            sealed: flight.sealed,
+            verify: flight.verify,
+            relayed,
+          };
+        }
+      } else if (flight.kind === "down") {
+        // Player paddle
+        const paddleY = H - 28;
+        if (s.note.vy > 0 && s.note.y + NOTE_R >= paddleY - 2 && s.note.y < paddleY + 12) {
+          if (Math.abs(s.note.x - s.playerX) < PADDLE_W / 2 + NOTE_R) {
+            // Rally complete
+            endRally(flight.relayed, flight.sealed);
+            return;
+          }
+        }
+        if (s.note.y > H + 20) {
+          // Missed return — end without stamp/win
+          s.flight = { kind: "idle" };
+          s.note.x = s.playerX;
+          s.note.y = H - 36;
+          s.note.vx = 0;
+          s.note.vy = 0;
+          showHud("Dropped the return. Space to serve again.", 1.4);
+          emitTelemetry();
+        }
       }
     };
 
-    const drawNote = (x: number, y: number, sealedNote: boolean) => {
+    const drawNote = (x: number, y: number, sealed: boolean, verify: boolean) => {
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(-0.12);
-      ctx.fillStyle = sealedNote ? "#efe339" : "#e8dcc0";
-      ctx.strokeStyle = sealedNote ? "#00ff1e" : "#846f4c";
+      ctx.rotate(-0.08);
+      ctx.fillStyle = verify ? "#98d0fb" : sealed ? "#efe339" : "#e8dcc0";
+      ctx.strokeStyle = sealed ? "#00ff1e" : verify ? "#4df6ff" : "#846f4c";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.rect(-14, -10, 28, 20);
+      ctx.rect(-10, -7, 20, 14);
       ctx.fill();
       ctx.stroke();
-      ctx.strokeStyle = sealedNote ? "#0c100e" : "#5a4a32";
-      ctx.beginPath();
-      ctx.moveTo(-8, -3);
-      ctx.lineTo(8, -3);
-      ctx.moveTo(-8, 2);
-      ctx.lineTo(5, 2);
-      ctx.stroke();
-      if (sealedNote) {
-        ctx.strokeStyle = "#00ff1e";
-        ctx.beginPath();
-        ctx.arc(8, -8, 5, 0, Math.PI * 2);
-        ctx.stroke();
+      if (verify) {
+        ctx.fillStyle = "#0c100e";
+        ctx.font = "7px \"Share Tech Mono\", monospace";
+        ctx.fillText("MFA", -7, 3);
       }
       ctx.restore();
     };
@@ -155,196 +452,212 @@ export default function NotePass({
     const draw = () => {
       const s = sim.current;
       ctx.clearRect(0, 0, W, H);
-
-      // Classroom floor — not the Trojan void-field.
       ctx.fillStyle = "#12160f";
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = "#1a2218";
-      for (let y = 0; y < H; y += 12) {
-        ctx.fillRect(0, y, W, 1);
-      }
-      // chalkboard band
+      for (let y = 0; y < H; y += 12) ctx.fillRect(0, y, W, 1);
+
+      // chalkboard
       ctx.fillStyle = "#0e2a18";
-      ctx.fillRect(8, 8, W - 16, 42);
+      ctx.fillRect(8, 6, W - 16, 36);
       ctx.strokeStyle = "#2a5a3a";
-      ctx.strokeRect(8.5, 8.5, W - 17, 41);
+      ctx.strokeRect(8.5, 6.5, W - 17, 35);
       ctx.fillStyle = "#8ecf9a";
-      ctx.font = "14px \"Share Tech Mono\", monospace";
-      ctx.fillText("HAND-OFF  ·  pass the login note", 16, 26);
-      ctx.fillStyle = "#6a756f";
-      ctx.font = "12px \"Share Tech Mono\", monospace";
-      ctx.fillText("server wants accounts.inkqueue.io", 16, 42);
-
-      // Server desk (top)
-      ctx.fillStyle = "#243028";
-      ctx.fillRect(110, 58, 140, 32);
-      ctx.strokeStyle = "#00ff1e";
-      ctx.strokeRect(110.5, 58.5, 139, 31);
-      ctx.fillStyle = "#00ff1e";
-      ctx.font = "12px \"Share Tech Mono\", monospace";
-      ctx.fillText("SERVER", 156, 72);
-      ctx.fillStyle = "#6a756f";
-      ctx.fillText("inkqueue.io", 148, 84);
-
-      const desks = deskGeom();
-      desks.forEach((d, i) => {
-        const selected = armedRef.current && s.cursor === i;
-        const marked = markedRef.current === d.seat.id;
-        ctx.fillStyle = marked ? "#3a1810" : "#2a241c";
-        ctx.fillRect(d.x, d.y, d.w, d.h);
-        ctx.strokeStyle = selected ? "#efe339" : marked ? "#ff5100" : "#846f4c";
-        ctx.lineWidth = selected ? 2 : 1;
-        ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
-        ctx.fillStyle = selected ? "#efe339" : "#c8d6cf";
-        ctx.font = "11px \"Share Tech Mono\", monospace";
-        ctx.fillText(d.seat.id, d.x + 6, d.y + 14);
-        ctx.fillStyle = "#6a756f";
-        ctx.font = "9px \"Share Tech Mono\", monospace";
-        const short = d.seat.label.replace("accounts.", "");
-        ctx.fillText(short.slice(0, 12), d.x + 4, d.y + 28);
-        // photocopier kid hint on the fake desk — subtle, not a spoiler arrow
-        if (d.seat.fake) {
-          ctx.fillStyle = s.flash > 0 ? "#ff5100" : "#3a3226";
-          ctx.fillRect(d.x + d.w / 2 - 4, d.y - 8, 8, 6);
-        }
-      });
-
-      // Row label
+      ctx.font = "13px \"Share Tech Mono\", monospace";
+      ctx.fillText("RELAY RALLY  ·  don't let the middle desk copy", 14, 22);
       ctx.fillStyle = "#6a756f";
       ctx.font = "11px \"Share Tech Mono\", monospace";
-      ctx.fillText("ROW B — middle desks", 16, 110);
+      ctx.fillText("Space serve   ← → paddle   P passkey", 14, 36);
 
-      // You
-      ctx.fillStyle = "#1c1812";
-      ctx.fillRect(130, 200, 100, 36);
-      ctx.strokeStyle = "#98d0fb";
-      ctx.strokeRect(130.5, 200.5, 99, 35);
-      ctx.fillStyle = "#98d0fb";
-      ctx.font = "12px \"Share Tech Mono\", monospace";
-      ctx.fillText("YOU", 168, 216);
-      ctx.fillStyle = "#6a756f";
-      ctx.fillText("login note", 152, 230);
+      // Server
+      ctx.fillStyle = "#243028";
+      ctx.fillRect(120, 46, 120, 22);
+      ctx.strokeStyle = "#00ff1e";
+      ctx.strokeRect(120.5, 46.5, 119, 21);
+      ctx.fillStyle = "#00ff1e";
+      ctx.font = "11px \"Share Tech Mono\", monospace";
+      ctx.fillText("SERVER  inkqueue.io", 132, 61);
 
-      if (runningRef.current && (armedRef.current || s.progress > 0)) {
-        const noteY = 210 - s.progress * (210 - 74);
-        const noteX =
-          s.progress < 0.35
-            ? 180
-            : s.progress < 0.65
-              ? desks[s.cursor]?.x + desks[s.cursor].w / 2 || 180
-              : 180;
-        drawNote(noteX, noteY, sealedRef.current);
-      } else if (runningRef.current) {
-        drawNote(180, 188, sealedRef.current);
+      const reach = reachBounds();
+      // Mark assist band
+      if (markedRef.current) {
+        const d = desks.current.find((x) => x.seat.id === markedRef.current);
+        if (d) {
+          const lo = Math.max(0, d.i - COPIER_REACH);
+          const hi = Math.min(desks.current.length - 1, d.i + COPIER_REACH);
+          const L = desks.current[lo]!;
+          const R = desks.current[hi]!;
+          ctx.fillStyle = "rgba(239, 227, 57, 0.08)";
+          ctx.fillRect(L.x, L.y - 6, R.x + R.w - L.x, L.h + 12);
+          ctx.strokeStyle = "rgba(239, 227, 57, 0.45)";
+          ctx.strokeRect(L.x + 0.5, L.y - 5.5, R.x + R.w - L.x - 1, L.h + 11);
+        }
       }
 
-      // Progress rail
+      desks.current.forEach((d) => {
+        const isFake = d.seat.fake;
+        const shown = s.unmasked && isFake;
+        ctx.fillStyle = shown ? "#3a1810" : "#2a241c";
+        ctx.fillRect(d.x, d.y, d.w, d.h);
+        ctx.strokeStyle = shown ? "#ff5100" : "#846f4c";
+        ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
+        ctx.fillStyle = shown ? "#ff5100" : "#c8d6cf";
+        ctx.font = "11px \"Share Tech Mono\", monospace";
+        ctx.fillText(d.seat.id, d.x + 5, d.y + 13);
+        ctx.fillStyle = "#6a756f";
+        ctx.font = "8px \"Share Tech Mono\", monospace";
+        ctx.fillText(d.seat.label.replace("accounts.", "").slice(0, 11), d.x + 3, d.y + 26);
+      });
+
+      // Copier paddle
+      ctx.fillStyle = s.flash > 0 ? "#00ff1e" : "#5a4030";
+      ctx.fillRect(s.copierX - PADDLE_W / 2, reach.midY - PADDLE_H / 2, PADDLE_W, PADDLE_H);
+      ctx.strokeStyle = "#efe339";
+      ctx.strokeRect(s.copierX - PADDLE_W / 2 + 0.5, reach.midY - PADDLE_H / 2 + 0.5, PADDLE_W - 1, PADDLE_H - 1);
+
+      // Player paddle (hand)
       ctx.fillStyle = "#1c1812";
-      ctx.fillRect(16, H - 14, W - 32, 4);
-      ctx.fillStyle = sealedRef.current && markedRef.current === AITM_FAKE_SEAT ? "#00ff1e" : "#efe339";
-      ctx.fillRect(16, H - 14, (W - 32) * s.progress, 4);
+      ctx.fillRect(s.playerX - PADDLE_W / 2, H - 32, PADDLE_W, PADDLE_H + 4);
+      ctx.strokeStyle = "#98d0fb";
+      ctx.strokeRect(s.playerX - PADDLE_W / 2 + 0.5, H - 31.5, PADDLE_W - 1, PADDLE_H + 3);
+      ctx.fillStyle = "#98d0fb";
+      ctx.font = "10px \"Share Tech Mono\", monospace";
+      ctx.fillText("YOU", s.playerX - 10, H - 20);
+
+      if (s.flight.kind !== "idle" || armedRef.current) {
+        const sealed =
+          s.flight.kind === "up" || s.flight.kind === "down" || s.flight.kind === "hold"
+            ? s.flight.sealed
+            : sealArmedRef.current;
+        const verify =
+          s.flight.kind === "up" || s.flight.kind === "down" || s.flight.kind === "hold"
+            ? s.flight.verify
+            : false;
+        if (s.flight.kind !== "idle") drawNote(s.note.x, s.note.y, sealed, verify);
+        else if (armedRef.current) drawNote(s.playerX, H - 40, sealArmedRef.current, false);
+      }
+
+      if (s.shatter > 0 && !reduced.current) {
+        ctx.strokeStyle = `rgba(255,81,0,${s.shatter})`;
+        for (let i = 0; i < 6; i += 1) {
+          const a = (i / 6) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(s.copierX, reach.midY);
+          ctx.lineTo(s.copierX + Math.cos(a) * 28, reach.midY + Math.sin(a) * 16);
+          ctx.stroke();
+        }
+      }
+
+      if (s.hudMsg) {
+        ctx.fillStyle = "rgba(7,11,9,0.82)";
+        ctx.fillRect(24, H / 2 - 14, W - 48, 28);
+        ctx.fillStyle = "#efe339";
+        ctx.font = "12px \"Share Tech Mono\", monospace";
+        ctx.fillText(s.hudMsg, 32, H / 2 + 4);
+      }
     };
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      step(dt);
+      step(dt, now);
       draw();
-      if (now - uiAt > 120) {
+      if (now - uiAt > 100) {
         uiAt = now;
-        setHud({ progress: sim.current.progress, cursor: sim.current.cursor });
+        const s = sim.current;
+        setHud({
+          stamps: s.stamps,
+          charges: s.charges,
+          unmasked: s.unmasked,
+          msg: s.hudMsg
+            || (!armedRef.current
+              ? "pass opens the court."
+              : s.flight.kind === "idle"
+                ? "Space serves. Terminal works between rallies."
+                : "Rally live."),
+          inFlight: s.flight.kind !== "idle",
+        });
       }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [onClear, onSpill]);
+
+    function onKey(event: KeyboardEvent) {
+      if (!armedRef.current || sim.current.ended) return;
+      const down = event.type === "keydown";
+      if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+        sim.current.left = down;
+        event.preventDefault();
+      } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+        sim.current.right = down;
+        event.preventDefault();
+      } else if (down && event.key === " ") {
+        event.preventDefault();
+        serve();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+
+    function onClick(event: MouseEvent) {
+      if (!armedRef.current || sim.current.ended) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * W;
+      const y = ((event.clientY - rect.top) / rect.height) * H;
+      for (const d of desks.current) {
+        if (x >= d.x && x <= d.x + d.w && y >= d.y && y <= d.y + d.h) {
+          onMark(d.seat.id);
+          break;
+        }
+      }
+    }
+    canvas.addEventListener("click", onClick);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      canvas.removeEventListener("click", onClick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- court mounts once per key
+  }, []);
 
   useEffect(() => {
     if (armed) paneRef.current?.focus();
   }, [armed]);
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (!armedRef.current || sim.current.ended) return;
-      if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        sim.current.cursor = Math.max(0, sim.current.cursor - 1);
-      } else if (event.key === "ArrowRight") {
-        event.preventDefault();
-        sim.current.cursor = Math.min(AITM_SEATS.length - 1, sim.current.cursor + 1);
-      } else if (event.key === "Enter") {
-        event.preventDefault();
-        const id = AITM_SEATS[sim.current.cursor]?.id;
-        if (id) onMark(id);
-      } else if (event.key === "p" || event.key === "P") {
-        event.preventDefault();
-        onSeal();
-      } else return;
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onMark, onSeal]);
-
-  // Reset sim when a new hand-off arms after a prior end (queue advance remounts via key).
-  useEffect(() => {
-    if (!armed) return;
-    const s = sim.current;
-    if (s.ended) {
-      s.ended = false;
-      s.progress = 0;
-      s.armedAt = 0;
-      s.flash = 0;
-    }
-  }, [armed]);
-
-  const status: NoteStatus = !running
-    ? "clear"
-    : sim.current.ended && hud.progress >= 1 && markedId === AITM_FAKE_SEAT && sealed
-      ? "cleared"
-      : armed
-        ? "armed"
-        : "inbound";
-
-  const caption = (() => {
-    if (status === "cleared") return "Note delivered. No stamp left behind.";
-    if (!running) return "Classroom quiet.";
-    if (!armed) {
-      return "Login note waiting. seats to read the desks. pass to start the hand-off.";
-    }
-    const markBit = markedId
-      ? markedId === AITM_FAKE_SEAT
-        ? "Look-alike marked."
-        : "Wrong desk marked."
-      : "← → pick a middle desk, Enter marks the look-alike.";
-    const sealBit = sealed ? "Passkey on." : "P (or passkey) seals the note.";
-    return `${markBit} ${sealBit}`;
-  })();
-
-  const pct = Math.round(hud.progress * 100);
-
   return (
-    <aside ref={paneRef} tabIndex={-1} className="inbound classroom" data-progress={pct} data-cursor={hud.cursor}>
+    <aside
+      ref={paneRef}
+      tabIndex={-1}
+      className="inbound classroom"
+      data-stamps={hud.stamps}
+      data-charges={hud.charges}
+      data-unmasked={hud.unmasked ? 1 : 0}
+      data-flight={hud.inFlight ? 1 : 0}
+    >
       <header className="inbound-top">
         <span className="vt">CLASSROOM</span>
-        <span className="pips" aria-label={`Hand-off ${pct} percent`}>
-          {armed ? `${pct}%` : "—"}
-          <i className={markedId === AITM_FAKE_SEAT ? "on" : ""} />
-          <i className={sealed ? "on" : ""} />
-          <i className={armed ? "on" : ""} />
+        <span className="pips" aria-label={`Stamps ${hud.stamps} of ${STAMPS_TO_LOSE}, passkeys ${hud.charges}`}>
+          {hud.unmasked ? "UNMASKED" : `${hud.stamps}/${STAMPS_TO_LOSE}`}
+          <i className={hud.charges > 0 ? "on" : ""} />
+          <i className={hud.charges > 1 ? "on" : ""} />
+          <i className={hud.unmasked ? "on" : ""} />
         </span>
       </header>
       <div className="seal-track" aria-hidden="true">
-        <div className="seal-bar" style={{ width: `${pct}%` }} />
+        <div className="seal-bar" style={{ width: `${(hud.stamps / STAMPS_TO_LOSE) * 100}%` }} />
       </div>
       <canvas
         ref={canvasRef}
         className="inbound-field classroom-field"
         width={W}
         height={H}
-        aria-label="Classroom note hand-off. Mark the look-alike desk and passkey the note."
+        aria-label="Classroom relay rally. Serve with Space. Steer with arrows. Passkey with P on the console."
       />
-      <p className="inbound-note">{caption}</p>
+      <p className="inbound-note">{hud.msg}</p>
     </aside>
   );
 }
