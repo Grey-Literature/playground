@@ -4,12 +4,16 @@ import { AITM_SEATS, type AitmSeat } from "@/game/rounds";
 const W = 360;
 const H = 260;
 
-/** Tuning knobs — plan table. */
+/** Tuning knobs — playtest: harder chase, still beatable. */
 const NOTE_TRIP_S = 2;
 const COPIER_REACH = 1;
-const COPIER_SPEED_BASE = 0.8;
-const COPIER_SPEED_GROW = 0.06;
-const MIRROR_LAG_S = 0.18;
+/** After first stamp, reach band grows by this fraction of one desk width. */
+const REACH_PAD_AFTER_STAMP = 0.4;
+const COPIER_SPEED_BASE = 0.92;
+const COPIER_SPEED_GROW = 0.09;
+const MIRROR_LAG_S = 0.08;
+/** How much of the live paddle X vs lagged sample (higher = stickier chase). */
+const CHASE_LIVE = 0.75;
 const RELAY_HOLD_S = 0.35;
 const STAMPS_TO_LOSE = 3;
 const PASSKEY_MAX = 2;
@@ -17,6 +21,8 @@ const PADDLE_W = 56;
 const PADDLE_H = 10;
 const NOTE_R = 7;
 const PLAYER_SPEED = 220;
+/** Extra catch half-width after stamp 1 (px). */
+const CATCH_PAD_AFTER_STAMP = 10;
 
 export type CourtTelemetry = {
   fakeSeat: string;
@@ -189,7 +195,12 @@ export default function NotePass({
       const hi = Math.min(desks.current.length - 1, fi + COPIER_REACH);
       const left = desks.current[lo]!;
       const right = desks.current[hi]!;
-      return { minX: left.x, maxX: right.x + right.w, midY: left.y + left.h / 2 };
+      const pad = sim.current.stamps >= 1 ? left.w * REACH_PAD_AFTER_STAMP : 0;
+      return {
+        minX: left.x - pad,
+        maxX: right.x + right.w + pad,
+        midY: left.y + left.h / 2,
+      };
     };
 
     const finishLose = () => {
@@ -305,9 +316,10 @@ export default function NotePass({
         }
       }
 
-      // Copier mirrors lagged player, clamped to reach
+      // Copier sticks to her paddle — short lag, mostly live X, clamped to reach
       const reach = reachBounds();
-      const target = s.mirrorQueue[0]?.x ?? s.playerX;
+      const lagged = s.mirrorQueue[0]?.x ?? s.playerX;
+      const target = lagged * (1 - CHASE_LIVE) + s.playerX * CHASE_LIVE;
       const copierSpeed = PLAYER_SPEED * (COPIER_SPEED_BASE + COPIER_SPEED_GROW * Math.max(0, s.rally - 1));
       const dx = target - s.copierX;
       const stepX = Math.sign(dx) * Math.min(Math.abs(dx), copierSpeed * dt);
@@ -354,7 +366,7 @@ export default function NotePass({
         const afterHold = !!flight.afterHold;
         const midY = reach.midY;
         if (!afterHold && !flight.clearedMiddle && s.note.vy < 0 && s.note.y <= midY + 10 && s.note.y >= midY - 16) {
-          const half = PADDLE_W / 2 + 6;
+          const half = PADDLE_W / 2 + 6 + (s.stamps >= 1 ? CATCH_PAD_AFTER_STAMP : 0);
           const hit = Math.abs(s.note.x - s.copierX) < half;
           if (hit) {
             if (flight.sealed && !s.unmasked) {

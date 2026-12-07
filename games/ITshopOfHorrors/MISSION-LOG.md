@@ -61,3 +61,7 @@ Direction locked — rewriting NotePass as the relay rally. Win = clean rally (p
 ## 2026-12-07 (America/Chicago) · Note
 
 Playtest: fix SERVER overflow / WAF-looking gates; arrows-only paddle so WASD doesn't eat `passkey` / `seats`.
+
+## 2026-12-07 (America/Chicago) · Note
+
+Playtest: harden AiTM copier chase (less lag, stickier mirror, faster ramp, wider reach after stamp 1).
