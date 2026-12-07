@@ -373,7 +373,7 @@ export default function App() {
         setPhase("arcade");
         push([{
           kind: "out",
-          text: "COURT OPEN. ← → / A D paddle. Space serves. P / passkey arms a sealed serve. Terminal works between rallies.",
+          text: "COURT OPEN. ← → paddle only (WASD free for the CLI). Space serves. P / passkey arms a sealed serve.",
         }]);
         return;
       }
@@ -427,8 +427,8 @@ export default function App() {
         ? "left and right turn, up thrusts, space fires"
         : phase === "arcade" && offer?.id === "aitm"
           ? aitmBusy
-            ? "rally live — paddle with ← →"
-            : "Space serves · ← → paddle · P passkey · type between rallies"
+            ? "rally live — ← → only (type in CLI when idle)"
+            : "Space serves · ← → paddle · type passkey/seats in CLI"
           : undefined;
 
   const lessonLead =

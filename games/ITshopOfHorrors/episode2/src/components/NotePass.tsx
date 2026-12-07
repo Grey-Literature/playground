@@ -53,19 +53,24 @@ function seatsWithFake(fakeId: string): AitmSeat[] {
 }
 
 function deskGeom(seats: AitmSeat[]) {
-  const gap = 8;
-  const dw = (W - 32 - gap * 3) / 4;
-  const dh = 34;
-  const y = 112;
+  const gap = 6;
+  const dw = (W - 28 - gap * 3) / 4;
+  const dh = 44;
+  const y = 86;
   return seats.map((seat, i) => ({
     seat,
     i,
-    x: 16 + i * (dw + gap),
+    x: 14 + i * (dw + gap),
     y,
     w: dw,
     h: dh,
-    cx: 16 + i * (dw + gap) + dw / 2,
+    cx: 14 + i * (dw + gap) + dw / 2,
   }));
+}
+
+function typingInTerminal(event: KeyboardEvent) {
+  const t = event.target;
+  return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
 }
 
 export default function NotePass({
@@ -383,8 +388,8 @@ export default function NotePass({
         }
         if (!afterHold && s.note.y < midY - 18) flight.clearedMiddle = true;
 
-        // Reached server
-        if (s.note.y <= 58) {
+        // Reached origin gate
+        if (s.note.y <= 42) {
           const relayed = afterHold === true;
           const speed = (H - 80) / NOTE_TRIP_S;
           if (relayed) {
@@ -392,7 +397,7 @@ export default function NotePass({
             s.note.x = desks.current[fi]!.cx;
             s.note.y = desks.current[fi]!.y + 8;
           } else {
-            s.note.y = 58;
+            s.note.y = 42;
             if (flight.sealed) {
               showHud("ORIGIN OK", 0.8);
               onLog("good", "ORIGIN OK. Sealed note reached the real server.");
@@ -457,29 +462,37 @@ export default function NotePass({
       ctx.fillStyle = "#1a2218";
       for (let y = 0; y < H; y += 12) ctx.fillRect(0, y, W, 1);
 
-      // chalkboard
+      // Slim chalkboard strip — leave court room
       ctx.fillStyle = "#0e2a18";
-      ctx.fillRect(8, 6, W - 16, 36);
+      ctx.fillRect(8, 4, W - 16, 18);
       ctx.strokeStyle = "#2a5a3a";
-      ctx.strokeRect(8.5, 6.5, W - 17, 35);
+      ctx.strokeRect(8.5, 4.5, W - 17, 17);
       ctx.fillStyle = "#8ecf9a";
-      ctx.font = "13px \"Share Tech Mono\", monospace";
-      ctx.fillText("RELAY RALLY  ·  don't let the middle desk copy", 14, 22);
-      ctx.fillStyle = "#6a756f";
       ctx.font = "11px \"Share Tech Mono\", monospace";
-      ctx.fillText("Space serve   ← → paddle   P passkey", 14, 36);
+      ctx.fillText("RELAY · Space serve · ←→ paddle · P passkey", 12, 16);
 
-      // Server
-      ctx.fillStyle = "#243028";
-      ctx.fillRect(120, 46, 120, 22);
+      // Origin gate (real site) — short label, no overflow
+      ctx.fillStyle = "#1a2820";
+      ctx.fillRect(128, 28, 104, 28);
       ctx.strokeStyle = "#00ff1e";
-      ctx.strokeRect(120.5, 46.5, 119, 21);
+      ctx.strokeRect(128.5, 28.5, 103, 27);
+      // shield notch
       ctx.fillStyle = "#00ff1e";
-      ctx.font = "11px \"Share Tech Mono\", monospace";
-      ctx.fillText("SERVER  inkqueue.io", 132, 61);
+      ctx.beginPath();
+      ctx.moveTo(180, 32);
+      ctx.lineTo(186, 36);
+      ctx.lineTo(180, 44);
+      ctx.lineTo(174, 36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#00ff1e";
+      ctx.font = "10px \"Share Tech Mono\", monospace";
+      ctx.fillText("ORIGIN", 134, 40);
+      ctx.fillStyle = "#6a756f";
+      ctx.font = "9px \"Share Tech Mono\", monospace";
+      ctx.fillText("inkqueue.io", 134, 51);
 
       const reach = reachBounds();
-      // Mark assist band
       if (markedRef.current) {
         const d = desks.current.find((x) => x.seat.id === markedRef.current);
         if (d) {
@@ -488,34 +501,65 @@ export default function NotePass({
           const L = desks.current[lo]!;
           const R = desks.current[hi]!;
           ctx.fillStyle = "rgba(239, 227, 57, 0.08)";
-          ctx.fillRect(L.x, L.y - 6, R.x + R.w - L.x, L.h + 12);
+          ctx.fillRect(L.x, L.y - 4, R.x + R.w - L.x, L.h + 8);
           ctx.strokeStyle = "rgba(239, 227, 57, 0.45)";
-          ctx.strokeRect(L.x + 0.5, L.y - 5.5, R.x + R.w - L.x - 1, L.h + 11);
+          ctx.strokeRect(L.x + 0.5, L.y - 3.5, R.x + R.w - L.x - 1, L.h + 7);
         }
       }
 
+      // Middle row: WAF / login-page gates (browser chrome + URL)
       desks.current.forEach((d) => {
         const isFake = d.seat.fake;
         const shown = s.unmasked && isFake;
-        ctx.fillStyle = shown ? "#3a1810" : "#2a241c";
+        const host = d.seat.label.replace("accounts.", "");
+        ctx.fillStyle = shown ? "#2a1410" : "#1c221c";
         ctx.fillRect(d.x, d.y, d.w, d.h);
-        ctx.strokeStyle = shown ? "#ff5100" : "#846f4c";
+        ctx.strokeStyle = shown ? "#ff5100" : "#3a4a40";
         ctx.strokeRect(d.x + 0.5, d.y + 0.5, d.w - 1, d.h - 1);
+        // title bar
+        ctx.fillStyle = shown ? "#4a2018" : "#243028";
+        ctx.fillRect(d.x + 1, d.y + 1, d.w - 2, 10);
+        ctx.fillStyle = shown ? "#ff5100" : "#6a756f";
+        ctx.beginPath();
+        ctx.arc(d.x + 7, d.y + 6, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = shown ? "#ffb347" : "#4a5a50";
+        ctx.beginPath();
+        ctx.arc(d.x + 14, d.y + 6, 2, 0, Math.PI * 2);
+        ctx.fill();
+        // URL / gate strip
+        ctx.fillStyle = "#0c100e";
+        ctx.fillRect(d.x + 3, d.y + 14, d.w - 6, 11);
+        ctx.strokeStyle = shown ? "#ff5100" : "#2a5a3a";
+        ctx.strokeRect(d.x + 3.5, d.y + 14.5, d.w - 7, 10);
+        // mini shield (WAF gate)
+        ctx.strokeStyle = shown ? "#ff5100" : "#efe339";
+        ctx.beginPath();
+        ctx.moveTo(d.x + d.w / 2, d.y + 28);
+        ctx.lineTo(d.x + d.w / 2 + 5, d.y + 31);
+        ctx.lineTo(d.x + d.w / 2, d.y + 38);
+        ctx.lineTo(d.x + d.w / 2 - 5, d.y + 31);
+        ctx.closePath();
+        ctx.stroke();
         ctx.fillStyle = shown ? "#ff5100" : "#c8d6cf";
-        ctx.font = "11px \"Share Tech Mono\", monospace";
-        ctx.fillText(d.seat.id, d.x + 5, d.y + 13);
-        ctx.fillStyle = "#6a756f";
+        ctx.font = "9px \"Share Tech Mono\", monospace";
+        ctx.fillText(d.seat.id, d.x + 20, d.y + 9);
+        ctx.fillStyle = shown ? "#ffb347" : "#8ecf9a";
         ctx.font = "8px \"Share Tech Mono\", monospace";
-        ctx.fillText(d.seat.label.replace("accounts.", "").slice(0, 11), d.x + 3, d.y + 26);
+        const short = host.length > 10 ? `${host.slice(0, 9)}…` : host;
+        ctx.fillText(short, d.x + 5, d.y + 23);
       });
 
-      // Copier paddle
-      ctx.fillStyle = s.flash > 0 ? "#00ff1e" : "#5a4030";
+      // Copier = sliding WAF edge
+      ctx.fillStyle = s.flash > 0 ? "#00ff1e" : "#3a3226";
       ctx.fillRect(s.copierX - PADDLE_W / 2, reach.midY - PADDLE_H / 2, PADDLE_W, PADDLE_H);
       ctx.strokeStyle = "#efe339";
       ctx.strokeRect(s.copierX - PADDLE_W / 2 + 0.5, reach.midY - PADDLE_H / 2 + 0.5, PADDLE_W - 1, PADDLE_H - 1);
+      ctx.fillStyle = "#efe339";
+      ctx.font = "8px \"Share Tech Mono\", monospace";
+      ctx.fillText("WAF", s.copierX - 8, reach.midY + 3);
 
-      // Player paddle (hand)
+      // Player paddle
       ctx.fillStyle = "#1c1812";
       ctx.fillRect(s.playerX - PADDLE_W / 2, H - 32, PADDLE_W, PADDLE_H + 4);
       ctx.strokeStyle = "#98d0fb";
@@ -573,8 +617,8 @@ export default function NotePass({
             || (!armedRef.current
               ? "pass opens the court."
               : s.flight.kind === "idle"
-                ? "Space serves. Terminal works between rallies."
-                : "Rally live."),
+                ? "Space serves. ← → paddle. Type in the CLI anytime."
+                : "Rally live — arrows only."),
           inFlight: s.flight.kind !== "idle",
         });
       }
@@ -584,11 +628,14 @@ export default function NotePass({
 
     function onKey(event: KeyboardEvent) {
       if (!armedRef.current || sim.current.ended) return;
+      // Terminal input always wins — never eat keys while typing commands.
+      if (typingInTerminal(event)) return;
       const down = event.type === "keydown";
-      if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
+      // Arrows only (WASD left free for passkey / seats / etc.)
+      if (event.key === "ArrowLeft") {
         sim.current.left = down;
         event.preventDefault();
-      } else if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
+      } else if (event.key === "ArrowRight") {
         sim.current.right = down;
         event.preventDefault();
       } else if (down && event.key === " ") {
@@ -624,9 +671,7 @@ export default function NotePass({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- court mounts once per key
   }, []);
 
-  useEffect(() => {
-    if (armed) paneRef.current?.focus();
-  }, [armed]);
+  // Do not steal focus from the terminal when the court opens.
 
   return (
     <aside
@@ -655,7 +700,7 @@ export default function NotePass({
         className="inbound-field classroom-field"
         width={W}
         height={H}
-        aria-label="Classroom relay rally. Serve with Space. Steer with arrows. Passkey with P on the console."
+        aria-label="Classroom relay rally. Space serves. Arrow keys paddle. Type commands in the terminal."
       />
       <p className="inbound-note">{hud.msg}</p>
     </aside>
