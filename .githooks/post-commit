@@ -1,0 +1,14 @@
+#!/bin/sh
+# post-commit: hand each commit to the shared logger.
+# WHAT: finds .agent-hooks/log-event.mjs at the repo root or up to two folders
+#       down (e.g. games/ITshopOfHorrors/.agent-hooks/) and runs it with "git".
+# WHY:  the Nov 27 hook did the formatting itself; now the logger does, so the
+#       commit entries and the Claude Code entries come from one file.
+#       If node isn't installed, it quietly does nothing: a commit is never blocked.
+top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+command -v node >/dev/null 2>&1 || exit 0
+for logger in "$top"/.agent-hooks/log-event.mjs "$top"/*/.agent-hooks/log-event.mjs "$top"/*/*/.agent-hooks/log-event.mjs; do
+  [ -f "$logger" ] && node "$logger" git
+done
+exit 0
+# No commit from in here: that would fire the hook again in a loop.
