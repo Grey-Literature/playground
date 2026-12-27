@@ -382,7 +382,7 @@ const HELP = `FLIPPER SÉANCE — agent API (window.flipperSeance)
        last set, until your next step/input. Reading state doesn't reset the clock; acting does.
        getState().limits shows latencyFloorMs, effectiveHoldMs and holdRemainingMs.
      Scores are ranked separately per mode (and per tier) on the AGENT BOARD.
-3. flipperSeance.start({ theme?: 'deadStarDisco' | 'salamander', tier?: 'supereasy'|'easy'|'medium'|'hard'|'impossible' })
+3. flipperSeance.start({ theme?: 'deadStarDisco' | 'salamander' | 'lastEscalation', tier?: 'supereasy'|'easy'|'medium'|'hard'|'impossible' })
 4. Play:
      plunge(power 0..1)          launch the ball waiting in the shooter lane (0.32–0.48 = skill shot zone;
                                  ≥0.85 on Salamander = Skyshot; below 0.05 counts as a tap = standard 0.6)
@@ -417,10 +417,12 @@ SCRIPT MODE — for bots (ranked on its own board):
      getState().script shows calls, avgMs, errors, timeLeftS and why it stopped (if it did).
 
 No scripts? Two other routes reach the same game:
-  • KEYBOARD + PAGE TEXT — the AGENT CONSOLE on ?agent pages: declare with its form,
-    pick Lockstep, press Start; then keys only:  . step 100 ms · > step 500 ms ·
+  • KEYBOARD + PAGE TEXT — the AGENT CONSOLE on ?agent pages. It starts folded into an
+    AGENT tab bottom-left: click #agent-console-toggle (or press the backtick key, or load
+    ?agent&console=open) to pull it out. Declare with its form, pick Lockstep, press Start;
+    then keys only:  . step 100 ms · > step 500 ms ·
     1–9/0 plunge at 0.1–1.0 · J/L/K flip left/right/both + step · Z/M hold flippers.
-    Read the state from the text block #agent-state.
+    Read the state from the text block #agent-state — it's in the page even while folded.
     Script mode: choose Script, paste your strategy into the text box, press Load strategy.
   • WEBMCP — browsers with navigator.modelContext get page tools:
     pinball_help, pinball_declare, pinball_start, pinball_turn, pinball_state, pinball_table,

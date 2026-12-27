@@ -706,6 +706,162 @@
             58% { transform: rotate(-22deg); }
         }
 
+        /* ---------- ITSHOP OF HORRORS preview: a headlamp, a dead office, something watching ---------- */
+        .itshop-preview {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #020304;
+            border-radius: 4px;
+        }
+
+        .itshop-desk {
+            position: absolute;
+            bottom: 30px;
+            width: 28px;
+            height: 12px;
+            background: #1c1812;
+        }
+
+        /* every dashboard green, nobody at any of them */
+        .itshop-desk::after {
+            content: "";
+            position: absolute;
+            left: 8px;
+            top: 2px;
+            width: 12px;
+            height: 6px;
+            background: rgba(60, 255, 140, 0.55);
+            box-shadow: 0 0 6px rgba(60, 255, 140, 0.5);
+        }
+
+        .itshop-desk.a { left: 18%; }
+        .itshop-desk.b { right: 22%; }
+
+        .itshop-beam {
+            position: absolute;
+            left: calc(50% - 90px);
+            bottom: -6px;
+            width: 180px;
+            height: 118px;
+            background: radial-gradient(ellipse at 50% 100%, rgba(255, 233, 163, 0.32), transparent 72%);
+            clip-path: polygon(50% 100%, 14% 0, 86% 0);
+            transform-origin: 50% 100%;
+            animation: itshop-sweep 5s ease-in-out infinite;
+        }
+
+        @keyframes itshop-sweep {
+            0%, 100% { transform: rotate(-28deg); }
+            50% { transform: rotate(28deg); }
+        }
+
+        .itshop-cam {
+            position: absolute;
+            top: 12px;
+            right: 16%;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #ff3232;
+            box-shadow: 0 0 8px #ff3232;
+            animation: itshop-watch 2.4s ease-in-out infinite;
+        }
+
+        @keyframes itshop-watch {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.35; }
+        }
+
+        .itshop-ticket {
+            position: absolute;
+            bottom: 6px;
+            left: 0.4rem;
+            right: 0.4rem;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-size: 0.66rem;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #ff5252;
+            text-shadow: 0 0 5px rgba(255, 60, 60, 0.4);
+        }
+
+        /* ---------- STAPLR-01 preview: a gate arm that has learned to bind ---------- */
+        .staplr-preview {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #14110a;
+            border-radius: 4px;
+        }
+
+        .staplr-post {
+            position: absolute;
+            right: 22%;
+            bottom: 26px;
+            width: 8px;
+            height: 52px;
+            background: #6b5a2a;
+        }
+
+        /* red and white, since 1994; the two prongs at the tip are new */
+        .staplr-arm {
+            position: absolute;
+            right: calc(22% + 4px);
+            bottom: 66px;
+            width: 46%;
+            height: 9px;
+            background: repeating-linear-gradient(90deg, #c8392b 0 16px, #f4efdf 16px 32px);
+            transform-origin: 100% 50%;
+            animation: staplr-kachunk 3.6s cubic-bezier(.6, 0, .3, 1) infinite;
+        }
+
+        .staplr-arm::before {
+            content: "";
+            position: absolute;
+            left: -3px;
+            top: -7px;
+            width: 9px;
+            height: 21px;
+            border: 3px solid #e8edf2;
+            border-right: 0;
+        }
+
+        @keyframes staplr-kachunk {
+            0%, 18% { transform: rotate(0deg); }
+            45%, 70% { transform: rotate(62deg); }
+            78%, 100% { transform: rotate(0deg); }
+        }
+
+        .staplr-stapler {
+            position: absolute;
+            right: 8%;
+            bottom: 26px;
+            width: 26px;
+            height: 9px;
+            background: #d8c9a3;
+            box-shadow: 0 -5px 0 -1px #c4b48c;
+        }
+
+        .staplr-caption {
+            position: absolute;
+            bottom: 6px;
+            left: 0.4rem;
+            right: 0.4rem;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-size: 0.66rem;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #f2b233;
+        }
+
         /* ---------- CHROMATIC CAULDRON preview: one ingredient, dubious vessel ---------- */
         .potion-preview {
             position: relative;
@@ -1138,6 +1294,12 @@
                 animation: none !important;
             }
 
+            .itshop-beam,
+            .staplr-arm,
+            .itshop-cam {
+                animation: none !important;
+            }
+
             .card:hover {
                 transform: none;
             }
@@ -1307,16 +1469,64 @@
                 <h2>Flipper S&eacute;ance</h2>
                 <p>
                     A pinball hall with no hall. You don't walk to a table &mdash; you
-                    summon one. First through the veil: Dead Star Disco, a synthwave
-                    cabinet built around a sun that already went out. Real flippers,
-                    real drains, real TILT. The other tables are still knocking.
+                    summon one. Three are through the veil: Dead Star Disco, built
+                    around a sun that already went out; Salamander, a trial by fire;
+                    and The Last Escalation, where Ticket #666 is still open. Real
+                    flippers, real drains, real TILT. More tables are knocking.
                 </p>
                 <div class="card-preview">
                     <div class="pinball-preview" aria-label="A pinball arcing between two flippers">
                         <span class="pinball-ball" aria-hidden="true"></span>
                         <span class="pinball-flip left" aria-hidden="true"></span>
                         <span class="pinball-flip right" aria-hidden="true"></span>
-                        <span class="pinball-caption">SUMMONING: DEAD STAR DISCO</span>
+                        <span class="pinball-caption">SUMMONING: TICKET #666</span>
+                    </div>
+                </div>
+            </a>
+
+            <a class="card" id="card-itshop" href="./ITshopOfHorrors/itshopofhorrors.html">
+                <span class="card-index">08</span>
+                <span class="play-badge">Play Now</span>
+                <span class="badge compatibility-tag">Keyboard only</span>
+                <h2>ITShop of Horrors</h2>
+                <p>
+                    Ticket #666: The Last Escalation. The queue hit zero and the engineers
+                    went missing. You're the last junior tech with a working badge, a
+                    headlamp, and one ticket assigned to you. Get past the security
+                    daemon, read what the printer prints before it happens, and find out
+                    what's waiting in the server room. The building is very, very helpful.
+                    Eleven of her lanyard pins are somewhere in the dark.
+                </p>
+                <div class="card-preview">
+                    <div class="itshop-preview" aria-label="A headlamp sweeping a dark office past green dashboards, watched by a red camera light">
+                        <span class="itshop-desk a" aria-hidden="true"></span>
+                        <span class="itshop-desk b" aria-hidden="true"></span>
+                        <span class="itshop-beam" aria-hidden="true"></span>
+                        <span class="itshop-cam" aria-hidden="true"></span>
+                        <span class="itshop-ticket">TICKET #666 &middot; ASSIGNED TO: YOU</span>
+                    </div>
+                </div>
+            </a>
+
+            <a class="card" id="card-staplr" href="./staplr-01/staplr-01.html">
+                <span class="card-index">09</span>
+                <span class="play-badge">Play Now</span>
+                <span class="badge compatibility-tag">Mouse, touch or keys</span>
+                <h2>STAPLR-01</h2>
+                <p>
+                    The Staple That Held the Universe Together. At 2:47 a.m. a
+                    stapler in a parking booth federates with the gate outside,
+                    and it escalates from there: seven levels, and you are someone
+                    different in each. Fail one and you get stapled to something.
+                    It stays on you. There is a boss fight at the end. Everyone
+                    agrees it is a boss fight.
+                </p>
+                <div class="card-preview">
+                    <div class="staplr-preview" aria-label="A striped parking gate arm with two staple prongs at its tip, rising and coming down, beside a beige stapler">
+                        <span class="staplr-post" aria-hidden="true"></span>
+                        <span class="staplr-arm" aria-hidden="true"></span>
+                        <span class="staplr-stapler" aria-hidden="true"></span>
+                        <span class="staplr-caption">TKT-4476 &middot; DOCUMENT RETENTION: SUCCESS</span>
                     </div>
                 </div>
             </a>
