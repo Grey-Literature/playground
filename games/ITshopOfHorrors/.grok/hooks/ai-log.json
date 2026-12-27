@@ -1,0 +1,77 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|StrReplace|EditNotebook|Shell|search_replace|hashline_edit|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "StopCancelled": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["games/ITshopOfHorrors/.agent-hooks/log-event.mjs", "grok"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
