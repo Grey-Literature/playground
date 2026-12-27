@@ -663,6 +663,26 @@ h1 {
     linear-gradient(165deg, #241c12, #16110a 55%, #0c0a06);
 }
 
+.snow-preview {
+  background:
+    radial-gradient(circle at 80% 27%, #ffe9b8 0 5px, rgba(255, 206, 128, 0.5) 6px, rgba(255, 190, 108, 0.16) 44px, transparent 110px),
+    radial-gradient(circle 1.6px at 12% 22%, #dfe8fa 95%, transparent),
+    radial-gradient(circle 1.3px at 27% 48%, #c9d8f2 95%, transparent),
+    radial-gradient(circle 1.8px at 55% 18%, #dfe8fa 95%, transparent),
+    radial-gradient(circle 1.4px at 62% 56%, #c9d8f2 95%, transparent),
+    radial-gradient(circle 1.6px at 90% 60%, #ffe6bd 95%, transparent),
+    radial-gradient(circle 1.4px at 20% 66%, #c9d8f2 95%, transparent),
+    radial-gradient(ellipse 75% 46px at 82% 100%, #e6dccb 96%, transparent),
+    radial-gradient(ellipse 80% 38px at 22% 100%, #a9bfe2 96%, transparent),
+    radial-gradient(circle 2px at calc(42% - 5px) 74px, #1b1d24 90%, transparent),
+    radial-gradient(circle 2px at calc(42% + 5px) 74px, #1b1d24 90%, transparent),
+    radial-gradient(circle 2.6px at 42% 80px, #e8792c 90%, transparent),
+    radial-gradient(circle 17px at 42% 78px, #f6f2ea 60%, #c3d1ea 96%, transparent),
+    radial-gradient(circle 24px at 42% 111px, #eef1f8 55%, #a9bde0 96%, transparent),
+    radial-gradient(circle 33px at 42% 155px, #e9edf7 50%, #93abd4 96%, transparent),
+    linear-gradient(#0c1424, #1b2b45 60%, #2c4263);
+}
+
 .toy-meta {
   display: grid;
   gap: 8px;

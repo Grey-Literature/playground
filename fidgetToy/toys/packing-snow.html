@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c1424">
+  <title>Packing Snow · Fidget Toy Garden</title>
+  <link rel="icon" href="../../favicon/RosettasKeysLogoFavi2-512x402.png">
+  <link rel="stylesheet" href="packing-snow/snow.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="home" href="../fidgetToy-index.html" aria-label="Back to Fidget Toy Garden">↖ <span>the fidget garden</span></a>
+    <h1>Packing Snow</h1>
+    <button id="sound" type="button" aria-pressed="false"><span id="sound-label">Sound off</span></button>
+  </header>
+  <main>
+    <canvas id="yard" tabindex="0" aria-label="A snowy yard at night under one lamp, with snow people. Press on the snow to pack a ball, drag to roll it bigger, flick to throw. Keys: N adds a snow person, S shakes the yard, T throws a snowball, left and right arrows blow wind, 1 to 4 change the snow."></canvas>
+  </main>
+  <footer class="toolbar">
+    <p id="hint" aria-live="polite">Press on the snow to pack a handful.</p>
+    <label class="fall">Snowfall <input id="snowfall" type="range" min="0" max="100" value="50"></label>
+    <button id="tilt" type="button" aria-pressed="false" hidden>Tilt</button>
+    <button id="snow" type="button" title="Change the snow"><span class="tag">Snow: </span><span id="snow-label">Packing</span></button>
+    <button id="shake" type="button">Shake</button>
+    <button id="person" type="button">Snow person</button>
+    <button id="about-toggle" type="button" aria-expanded="false" aria-controls="field-notes" aria-label="How to play and settings">?</button>
+  </footer>
+  <section id="field-notes" aria-label="How to play and settings" hidden>
+    <button class="close" id="close-notes" type="button" aria-label="Close">×</button>
+    <h2>The good kind of snow</h2>
+    <p>Press on the drift to pack a handful, then roll it to grow it. Set balls on top of each other and somebody wakes up. Flick to throw.</p>
+    <p>Hit a snow person and they lose one ball and carry on, shorter. Pull a ball out by hand and the rest settles. Slide someone by their bottom ball, slowly.</p>
+    <p>Hats come off, blow about, and go on anything that will hold one. The fence is a shelf. Some balls should not get that big.</p>
+    <p>There is more than one kind of snow. Change it and the yard you already have has to cope.</p>
+    <p>Your pointer is the wind. Every flake that lands is real snow: it piles up, buries people, and stops before it fills the yard.</p>
+    <p><kbd>N</kbd> snow person · <kbd>S</kbd> shake · <kbd>T</kbd> throw · <kbd>←</kbd> <kbd>→</kbd> wind · <kbd>1</kbd> to <kbd>4</kbd> snow</p>
+    <label class="set">Volume <input id="volume" type="range" min="0" max="100" value="70"></label>
+    <label class="set">Less decorative motion <input id="gentle" type="checkbox"></label>
+  </section>
+  <noscript>This yard needs JavaScript to make snow.</noscript>
+  <script src="packing-snow/physics.js"></script>
+  <script src="packing-snow/antics.js"></script>
+  <script src="packing-snow/snows.js"></script>
+  <script src="packing-snow/render.js"></script>
+  <script src="packing-snow/audio.js"></script>
+  <script src="packing-snow/toy.js"></script>
+  <script src="packing-snow/main.js"></script>
+</body>
+</html>
