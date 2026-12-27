@@ -1,6 +1,7 @@
 import type { SystemId } from "./types";
 
-// Three red internal systems, or the T3 itself. One round cannot reach this.
+// Three red internal systems, or the T3 itself. Only the Infostealer round infects the T3,
+// so losing that one round alone reaches the threshold.
 export const INFECT_LIMIT = 3;
 
 export function breached(infected: SystemId[]): boolean {

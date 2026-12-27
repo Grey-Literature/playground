@@ -26,7 +26,8 @@ export interface Round {
   processName: string;
   ticket: { code: string; title: string; from: string; body: string };
   vendor: { handle: string; pitch: string[]; staged: string; smile: string };
-  intel: { whois: string; verify: string; inspect: string };
+  /** Console verbs that print a finding: whois, verify, inspect, plus any round extras. */
+  intel: Record<string, string>;
   panels: Panel[];
   lesson: Lesson;
 }

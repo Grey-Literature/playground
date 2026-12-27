@@ -6,11 +6,14 @@ export default function Terminal({
   disabled,
   notice,
   onSubmit,
+  onFocusChange,
 }: {
   lines: LogLine[];
   disabled: boolean;
   notice?: string;
   onSubmit: (command: string) => void;
+  /** Reports whether the command line has focus (the field slows while it does). */
+  onFocusChange?: (focused: boolean) => void;
 }) {
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -39,6 +42,12 @@ export default function Terminal({
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      // Esc hands the keys back to the field. Tab does the same (App handles it).
+      event.preventDefault();
+      inputRef.current?.blur();
+      return;
+    }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
     const list = history.current;
@@ -72,6 +81,8 @@ export default function Terminal({
           aria-label="Command"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
+          onFocus={() => onFocusChange?.(true)}
+          onBlur={() => onFocusChange?.(false)}
         />
       </form>
     </div>

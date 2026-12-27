@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { AITM_SEATS, type AitmSeat } from "@/game/rounds";
+import ConsoleTag, { FieldNote } from "@/components/ConsoleTag";
+import { CONSOLE_TIME, prefersReduced, typingInTerminal } from "@/game/feel";
+import { AITM_FAKE_HOSTS, AITM_SEATS, type AitmSeat } from "@/game/rounds";
 
 const W = 360;
 const H = 260;
@@ -24,9 +26,18 @@ const CATCH_PAD_AFTER_STAMP = 10;
 const PREAMBLE_EXCHANGES = 3;
 /** Extra exchanges bought by each successful block/deny of the portal lure. */
 const RESIST_BONUS = 2;
+/** Same-direction returns in a row before he reads your pattern. */
+const PATTERN_AFTER = 2;
+/** Outbound |vx| under this counts as a center shot. */
+const AIM_CENTER_VX = 35;
+/** Most desk switches per run (one after each banked stamp). */
+const MAX_SWITCHES = 2;
+/** The single dim while he moves desks. Never shorter than 250 ms. */
+const SWITCH_DIP_S = 0.3;
 
 export type CourtTelemetry = {
   fakeSeat: string;
+  fakeHost: string;
   unmasked: boolean;
   stamps: number;
   charges: number;
@@ -46,10 +57,6 @@ type Flight =
   | { kind: "hold"; sealed: boolean; verify: boolean; t: number }
   | { kind: "down"; sealed: boolean; verify: boolean; relayed: boolean };
 
-function prefersReduced() {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 function pickFake(): string {
   return AITM_SEATS[Math.floor(Math.random() * AITM_SEATS.length)]!.id;
 }
@@ -62,12 +69,32 @@ function seatsClean(): AitmSeat[] {
   }));
 }
 
-function seatsWithFake(fakeId: string): AitmSeat[] {
+function seatsWithFake(fakeId: string, host: string): AitmSeat[] {
   return AITM_SEATS.map((seat) => ({
     id: seat.id,
-    label: seat.id === fakeId ? "accounts.inkqneue.io" : "accounts.inkqueue.io",
+    label: seat.id === fakeId ? host : "accounts.inkqueue.io",
     fake: seat.id === fakeId,
   }));
+}
+
+type Aim = "LEFT" | "CENTER" | "RIGHT";
+
+function aimOf(vx: number): Aim {
+  if (vx < -AIM_CENTER_VX) return "LEFT";
+  if (vx > AIM_CENTER_VX) return "RIGHT";
+  return "CENTER";
+}
+
+/** Where a note at (x, y) moving (vx, vy) crosses row ty, folding wall bounces. */
+function interceptX(x: number, y: number, vx: number, vy: number, ty: number): number {
+  if (vy >= 0) return x;
+  const t = (ty - y) / vy;
+  const lo = NOTE_R + 4;
+  const hi = W - NOTE_R - 4;
+  const span = hi - lo;
+  let px = x + vx * t - lo;
+  px = ((px % (2 * span)) + 2 * span) % (2 * span);
+  return lo + (px > span ? 2 * span - px : px);
 }
 
 function deskGeom(seats: AitmSeat[]) {
@@ -86,11 +113,6 @@ function deskGeom(seats: AitmSeat[]) {
   }));
 }
 
-function typingInTerminal(event: KeyboardEvent) {
-  const t = event.target;
-  return t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
-}
-
 function noteSpeed() {
   return (H - 80) / NOTE_TRIP_S;
 }
@@ -102,6 +124,8 @@ export default function NotePass({
   sealArmed,
   resistNonce,
   followNonce,
+  slow,
+  hint,
   onConsumeSeal,
   onMark,
   onSpill,
@@ -117,8 +141,12 @@ export default function NotePass({
   resistNonce: number;
   /** App increments when player accept/follows the portal lure. */
   followNonce: number;
+  /** Console has focus mid-volley: the court runs at CONSOLE_TIME. */
+  slow: boolean;
+  hint: boolean;
   onConsumeSeal: () => void;
-  onMark: (id: string) => void;
+  /** Mark a desk, or clear the mark (null) when he moves. */
+  onMark: (id: string | null) => void;
   onSpill: () => void;
   onClear: () => void;
   onLog: (kind: "out" | "good" | "bad" | "ticket" | "vendor" | "file", text: string) => void;
@@ -131,6 +159,7 @@ export default function NotePass({
   // Pending attacker desk chosen up front; seats stay clean until lure completes.
   const pendingFake = useRef(pickFake());
   const fakeId = useRef("");
+  const fakeHost = useRef(AITM_FAKE_HOSTS[0]!);
   const seats = useRef(seatsClean());
   const desks = useRef(deskGeom(seats.current));
 
@@ -138,6 +167,8 @@ export default function NotePass({
   const armedRef = useRef(armed);
   const markedRef = useRef(markedId);
   const sealArmedRef = useRef(sealArmed);
+  const slowRef = useRef(slow);
+  slowRef.current = slow;
   runningRef.current = running;
   armedRef.current = armed;
   markedRef.current = markedId;
@@ -179,6 +210,15 @@ export default function NotePass({
     served: false,
     luring: false,
     insertAt: PREAMBLE_EXCHANGES,
+    /** Court time in seconds; slows with the console so ping stays honest. */
+    clock: 0,
+    aims: [] as Aim[],
+    pattern: null as Aim | null,
+    hunting: false,
+    switches: 0,
+    pendingSwitch: false,
+    dip: 0,
+    unsealedNagged: 0,
   });
 
   const [hud, setHud] = useState({
@@ -195,6 +235,7 @@ export default function NotePass({
     const s = sim.current;
     onTelemetry({
       fakeSeat: fakeId.current || pendingFake.current,
+      fakeHost: fakeHost.current,
       unmasked: s.unmasked,
       stamps: s.stamps,
       charges: s.charges,
@@ -228,6 +269,12 @@ export default function NotePass({
     let last = performance.now();
     let uiAt = 0;
     emitTelemetry();
+    if (import.meta.env.DEV) {
+      // Dev-only test hook; stripped from the build (release script checks).
+      const w = window as unknown as { __ep2?: Record<string, unknown> };
+      w.__ep2 = { ...(w.__ep2 ?? {}), aitm: { sim: sim.current, fake: () => fakeId.current } };
+    }
+
 
     const fakeIndex = () => desks.current.find((d) => d.seat.fake)?.i ?? 1;
 
@@ -285,7 +332,7 @@ export default function NotePass({
       if (s.copierPresent) return;
       const id = pendingFake.current;
       fakeId.current = id;
-      seats.current = seatsWithFake(id);
+      seats.current = seatsWithFake(id, fakeHost.current);
       desks.current = deskGeom(seats.current);
       const fi = fakeIndex();
       s.copierX = desks.current[fi]!.cx;
@@ -300,8 +347,8 @@ export default function NotePass({
             ? "The redirect completed. Middle hop is live."
             : "Lure ignored long enough — the proxy slid into the path.";
       showHud(`AiTM IN PATH · desk ${id}`, 2);
-      onLog("bad", `${why} Desk ${id} hosts accounts.inkqneue.io.`);
-      onLog("out", "Clean return still wins. mark outlines a reach band. passkey shatters him.");
+      onLog("bad", `${why} Desk ${id} hosts ${fakeHost.current}.`);
+      onLog("out", "Only a SEALED return wins now. P (or passkey) seals the next note. A sealed note that hits him unmasks him.");
       emitTelemetry();
     };
 
@@ -329,6 +376,34 @@ export default function NotePass({
       insertCopier("followed");
     };
 
+    const doSwitch = () => {
+      const s = sim.current;
+      s.pendingSwitch = false;
+      s.switches += 1;
+      const cur = fakeId.current;
+      const options = AITM_SEATS.map((d) => d.id).filter((id) => id !== cur);
+      const id = options[Math.floor(Math.random() * options.length)]!;
+      fakeHost.current = AITM_FAKE_HOSTS[Math.min(s.switches, AITM_FAKE_HOSTS.length - 1)]!;
+      fakeId.current = id;
+      pendingFake.current = id;
+      seats.current = seatsWithFake(id, fakeHost.current);
+      desks.current = deskGeom(seats.current);
+      s.copierX = desks.current[fakeIndex()]!.cx;
+      s.unmasked = false;
+      s.dip = reduced.current ? 0 : SWITCH_DIP_S;
+      onMark(null);
+      showHud(`HE MOVED · desk ${id}`, 1.8);
+      onLog("bad", `The lights dipped. He moved: desk ${id} now answers as ${fakeHost.current}. Your mark is stale.`);
+      emitTelemetry();
+    };
+
+    const bankStamp = () => {
+      const s = sim.current;
+      s.stamps += 1;
+      s.flash = 0.45;
+      if (s.switches < MAX_SWITCHES && s.stamps < STAMPS_TO_LOSE) s.pendingSwitch = true;
+    };
+
     const takeSeal = () => {
       const s = sim.current;
       if (sealArmedRef.current && s.charges > 0) {
@@ -351,7 +426,7 @@ export default function NotePass({
       s.exchanges += 1;
       const verify = s.copierPresent && s.threatExchanges === 2;
       s.flight = { kind: "up", sealed, verify };
-      s.tripStart = performance.now();
+      s.tripStart = s.clock;
       const speed = noteSpeed();
       if (fromPaddle) {
         const offset = (s.note.x - s.playerX) / (PADDLE_W / 2);
@@ -363,6 +438,21 @@ export default function NotePass({
         s.note.vx = (Math.random() - 0.5) * 40;
       }
       s.note.vy = -speed;
+
+      // He reads your shots: a pattern from earlier returns aims him at this one.
+      s.hunting = false;
+      if (fromPaddle && s.copierPresent) {
+        const aim = aimOf(s.note.vx);
+        s.hunting = s.pattern === aim;
+        s.aims.push(aim);
+        if (s.aims.length > PATTERN_AFTER) s.aims.shift();
+        const read = s.aims.length >= PATTERN_AFTER && s.aims.every((a) => a === aim) ? aim : null;
+        if (read && read !== s.pattern) {
+          showHud(`PATTERN DETECTED: SUBJECT AIMS ${read}`, 1.6);
+          onLog("bad", `PATTERN DETECTED: SUBJECT AIMS ${read}. He'll be waiting there. Change it up.`);
+        }
+        s.pattern = read;
+      }
       emitTelemetry();
     };
 
@@ -376,7 +466,7 @@ export default function NotePass({
 
     const onPlayerReturn = (relayed: boolean, sealed: boolean) => {
       const s = sim.current;
-      const rtt = Math.round(performance.now() - s.tripStart);
+      const rtt = Math.round((s.clock - s.tripStart) * 1000);
       s.lastRttMs = relayed ? rtt + 350 : rtt;
       s.lastRelayed = relayed;
       if (relayed && s.copierPresent) {
@@ -398,10 +488,17 @@ export default function NotePass({
         }
       }
 
-      // Win only after the copier exists, on a clean return.
+      // Win only after the copier exists, on a clean *sealed* return.
       if (s.copierPresent && !relayed) {
-        finishWin();
-        return;
+        if (sealed) {
+          finishWin();
+          return;
+        }
+        showHud("CLEAN · but unsealed", 1.0);
+        if (s.unsealedNagged < 2) {
+          s.unsealedNagged += 1;
+          onLog("ticket", "Clean, but unsealed. The session is still copyable. Seal a note (P / passkey) and bring it home.");
+        }
       }
 
       if (relayed && s.stamps >= STAMPS_TO_LOSE) {
@@ -419,12 +516,14 @@ export default function NotePass({
 
       // Continuous Pong — bounce straight back up (no Space).
       launchUp(true);
-      void sealed;
     };
 
-    const step = (dt: number, now: number) => {
+    const step = (rawDt: number, now: number) => {
       const s = sim.current;
       if (s.ended || !runningRef.current) return;
+      const dt = rawDt * (slowRef.current && armedRef.current ? CONSOLE_TIME : 1);
+      s.clock += dt;
+      s.dip = Math.max(0, s.dip - dt);
       s.flash = Math.max(0, s.flash - dt);
       s.shatter = Math.max(0, s.shatter - dt);
       s.insertFlash = Math.max(0, s.insertFlash - dt);
@@ -446,8 +545,9 @@ export default function NotePass({
         if (s.left) s.playerX -= PLAYER_SPEED * dt;
         if (s.right) s.playerX += PLAYER_SPEED * dt;
         s.playerX = Math.max(PADDLE_W / 2 + 8, Math.min(W - PADDLE_W / 2 - 8, s.playerX));
-        s.mirrorQueue.push({ t: now, x: s.playerX });
-        while (s.mirrorQueue.length && now - s.mirrorQueue[0]!.t > MIRROR_LAG_S * 1000) {
+        const ms = s.clock * 1000;
+        s.mirrorQueue.push({ t: ms, x: s.playerX });
+        while (s.mirrorQueue.length && ms - s.mirrorQueue[0]!.t > MIRROR_LAG_S * 1000) {
           s.mirrorQueue.shift();
         }
       }
@@ -455,11 +555,23 @@ export default function NotePass({
       const reach = reachBounds();
       if (s.copierPresent) {
         const lagged = s.mirrorQueue[0]?.x ?? s.playerX;
-        const target = lagged * (1 - CHASE_LIVE) + s.playerX * CHASE_LIVE;
+        const f = s.flight;
+        const readShot = s.hunting && f.kind === "up" && !f.afterHold && !f.clearedMiddle && s.note.y > reach.midY;
+        const target = readShot
+          ? interceptX(s.note.x, s.note.y, s.note.vx, s.note.vy, reach.midY)
+          : lagged * (1 - CHASE_LIVE) + s.playerX * CHASE_LIVE;
         const copierSpeed = PLAYER_SPEED * (COPIER_SPEED_BASE + COPIER_SPEED_GROW * Math.max(0, s.threatExchanges));
         const dx = target - s.copierX;
         const stepX = Math.sign(dx) * Math.min(Math.abs(dx), copierSpeed * dt);
         s.copierX = Math.max(reach.minX + PADDLE_W / 2, Math.min(reach.maxX - PADDLE_W / 2, s.copierX + stepX));
+      }
+
+      // He relocates between rallies: while the note is low, or after a drop.
+      if (
+        s.pendingSwitch
+        && (s.flight.kind === "idle" || (s.flight.kind === "down" && s.note.y > reach.midY + 30))
+      ) {
+        doSwitch();
       }
 
       if (!armedRef.current || s.flight.kind === "idle") {
@@ -533,8 +645,7 @@ export default function NotePass({
               showHud("SEALED · NO COPY", 0.6);
               flight.clearedMiddle = true;
             } else {
-              s.stamps += 1;
-              s.flash = 0.45;
+              bankStamp();
               showHud(`STAMP ${s.stamps}/${STAMPS_TO_LOSE}`, 1.2);
               onLog("bad", `Session stamp banked (${s.stamps}/${STAMPS_TO_LOSE}). Volley continues.`);
               s.flight = { kind: "hold", sealed: false, verify: flight.verify, t: RELAY_HOLD_S };
@@ -576,13 +687,23 @@ export default function NotePass({
           }
         }
         if (s.note.y > H + 20) {
-          // Miss — auto restart serve from paddle (still continuous court)
+          // Miss — the court waits for Space. Once he's in the path, a drop is a free copy.
           s.flight = { kind: "idle" };
           s.note.x = s.playerX;
           s.note.y = H - 36;
           s.note.vx = 0;
           s.note.vy = 0;
-          showHud("Dropped. Space to restart the volley.", 1.2);
+          if (s.copierPresent) {
+            bankStamp();
+            onLog("bad", `Dropped. He replayed the dropped session. Stamp ${s.stamps}/${STAMPS_TO_LOSE}.`);
+            if (s.stamps >= STAMPS_TO_LOSE) {
+              finishLose();
+              return;
+            }
+            showHud(`DROPPED · he replayed it · STAMP ${s.stamps}/${STAMPS_TO_LOSE}`, 1.6);
+          } else {
+            showHud("Dropped. Space to restart the volley.", 1.2);
+          }
           emitTelemetry();
         }
       }
@@ -623,7 +744,7 @@ export default function NotePass({
       ctx.font = "11px \"Share Tech Mono\", monospace";
       ctx.fillText(
         s.copierPresent
-          ? "RELAY · ←→ paddle · P passkey · continuous volley"
+          ? "RELAY · ←→ paddle · P seals · sealed return wins"
           : s.luring
             ? "LURE · secure portal glowing · block resists · accept follows"
             : "CLEAN PONG · Space start · ←→ · no one in the middle",
@@ -724,6 +845,11 @@ export default function NotePass({
         ctx.fillStyle = "#efe339";
         ctx.font = "8px \"Share Tech Mono\", monospace";
         ctx.fillText("WAF", s.copierX - 8, reach.midY + 3);
+        if (s.pattern) {
+          ctx.fillStyle = "#ff5100";
+          ctx.font = "7px \"Share Tech Mono\", monospace";
+          ctx.fillText(`reads ${s.pattern}`, s.copierX - 18, reach.midY + 14);
+        }
       }
 
       ctx.fillStyle = "#1c1812";
@@ -758,6 +884,12 @@ export default function NotePass({
         }
       }
 
+      if (s.dip > 0) {
+        // One dip while he moves desks. Not a strobe.
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(0, 0, W, H);
+      }
+
       if (s.hudMsg) {
         ctx.fillStyle = "rgba(7,11,9,0.82)";
         ctx.fillRect(24, H / 2 - 14, W - 48, 28);
@@ -787,7 +919,7 @@ export default function NotePass({
               : s.flight.kind === "idle"
                 ? (s.served ? "Space restarts. ← → paddle." : "Space starts clean Pong. ← → paddle.")
                 : s.copierPresent
-                  ? "Volley live — land a clean return."
+                  ? "Volley live — seal a note (P) and bring it home clean."
                   : s.luring
                     ? "Portal lure up — block resists, accept follows."
                     : "Clean Pong — wait for the lure."),
@@ -846,7 +978,8 @@ export default function NotePass({
     <aside
       ref={paneRef}
       tabIndex={-1}
-      className="inbound classroom"
+      className={slow ? "inbound classroom slowed" : "inbound classroom"}
+      data-slow={slow ? 1 : 0}
       data-stamps={hud.stamps}
       data-charges={hud.charges}
       data-unmasked={hud.unmasked ? 1 : 0}
@@ -865,14 +998,17 @@ export default function NotePass({
       <div className="seal-track" aria-hidden="true">
         <div className="seal-bar" style={{ width: hud.copierPresent ? `${(hud.stamps / STAMPS_TO_LOSE) * 100}%` : "0%" }} />
       </div>
-      <canvas
-        ref={canvasRef}
-        className="inbound-field classroom-field"
-        width={W}
-        height={H}
-        aria-label="Classroom relay. Space starts clean Pong. AiTM inserts mid-volley. Arrows paddle."
-      />
-      <p className="inbound-note">{hud.msg}</p>
+      <div className="field-wrap">
+        <canvas
+          ref={canvasRef}
+          className="inbound-field classroom-field"
+          width={W}
+          height={H}
+          aria-label="Classroom relay. Space starts the volley. AiTM inserts mid-volley. Arrows move the paddle. Only a sealed return wins."
+        />
+        <ConsoleTag slow={slow} hint={hint} />
+      </div>
+      <FieldNote slow={slow} caption={hud.msg} />
     </aside>
   );
 }
