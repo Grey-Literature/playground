@@ -27,7 +27,7 @@
     "esbuild": "0.28.2",
     "tailwindcss": "4.2.4",
     "typescript": "5.9.3",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vite-plugin-singlefile": "2.3.4"
   }
 }
