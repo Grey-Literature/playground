@@ -5,6 +5,10 @@
 > Retire it (fold anything worth keeping into `games/CLAUDE.md` / the vault
 > wiki) once the game ships, per `games/CLAUDE.md` §5.
 
+This file is the Episode 1 brief. Episode 2 lives in `episode2/` and
+`episode2-initial-plan.md`. Leave `src/` and `itshopofhorrors.html` alone
+while Episode 2 is being built.
+
 ## 1. What this is
 
 **ITShop of Horrors — Ticket #666: The Last Escalation.** A top-down,

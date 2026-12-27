@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "node", "args": ["-e", "const p=require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.agent-hooks','log-event.mjs');if(require('fs').existsSync(p)){process.argv.splice(1,0,p);import(require('url').pathToFileURL(p).href)}", "claude"], "timeout": 10 } ] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command", "command": "node", "args": ["-e", "const p=require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.agent-hooks','log-event.mjs');if(require('fs').existsSync(p)){process.argv.splice(1,0,p);import(require('url').pathToFileURL(p).href)}", "claude"], "timeout": 10 } ] }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit|Bash|PowerShell",
+        "hooks": [ { "type": "command", "command": "node", "args": ["-e", "const p=require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.agent-hooks','log-event.mjs');if(require('fs').existsSync(p)){process.argv.splice(1,0,p);import(require('url').pathToFileURL(p).href)}", "claude"], "timeout": 10 } ]
+      }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "node", "args": ["-e", "const p=require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.agent-hooks','log-event.mjs');if(require('fs').existsSync(p)){process.argv.splice(1,0,p);import(require('url').pathToFileURL(p).href)}", "claude"], "timeout": 10 } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "node", "args": ["-e", "const p=require('path').resolve(process.env.CLAUDE_PROJECT_DIR||'.','.agent-hooks','log-event.mjs');if(require('fs').existsSync(p)){process.argv.splice(1,0,p);import(require('url').pathToFileURL(p).href)}", "claude"], "timeout": 5 } ] }
+    ]
+  }
+}
