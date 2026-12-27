@@ -159,3 +159,87 @@ Asked: after the player successfully defeats the trojan, they should still have 
 - ran: +29 more
 - said: Defeating the trojan no longer closes the ticket.
 
+## 2026-12-06 19:45 | Grok | turn 8 · session 4aaf0054
+Asked: please commit your changes
+
+- ran: `git add -- games/ITshopOfHorrors/episode2/src/game/rounds.ts; git commit -m @"`
+- said: Committed on `cursor/ep2-aitm-minigame-7f06` as `08b38d3`: itshop: queue AiTM after the trojan without clearing the console early.
+
+## 2026-12-07 10:37 | Claude | session 4caa9666 started
+
+## 2026-12-07 10:36 | Claude | turn 1 · session 4caa9666
+Asked: grok has been busy building episode 2 in here. i'm running into a creative roadblock over the aitm representation. i think it went too lite…
+
+- said: I read the current slice ([NotePass.tsx](episode2/src/components/NotePass.tsx), the AiTM round in [rounds.ts](episode2/src/game/rounds.ts), and your 12/7 note…
+
+## 2026-12-07 10:41 | Claude | turn 2 · session 4caa9666
+Asked: i like that pong style, write that up for it.
+
+- M ITshopOfHorrors/episode2-initial-plan.md
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src" && grep -n -i "aitm\|seats\|\"mark…`
+- said: I've written the paddle-rally brief into the AiTM section of [episode2-initial-plan.md](../episode2-initial-plan.md), under "Build brief: the relay rally".
+
+## 2026-12-07 11:12 | Claude | session 4caa9666 ended (other) · 2 turns
+
+## 2026-12-07 13:49 | Claude | session 4caa9666 resumed
+
+## 2026-12-07 13:49 | Claude | turn 1 · session 4caa9666
+Asked: it's getting there. i may move on and come back. the hard part is making it harder/entertaining.
+
+- said: That makes sense.
+
+## 2026-12-07 13:50 | Claude | turn 2 · session 4caa9666
+Asked: inspect it again. grok did make good changes. and i think the entire setup is going to need final passes so it may be time to get grok to m…
+
+- M ITshopOfHorrors/episode2-initial-plan.md
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors" && grep -n "const win = \|const lose = \|functi…`
+- said: I agree it's time to move Grok on.
+
+## 2026-12-07 13:54 | Claude | session 4caa9666 ended (other) · 2 turns
+
+## 2026-12-08 09:43 | Claude | session 9ea00286 started
+
+## 2026-12-08 08:58 | Claude | turn 1 · session 9ea00286 · interrupted
+Asked: grok made it through the trojan and aitm mini games. they could both do with better interactions. we also need to started on the 3rd mini g…
+
+- A ~/.claude/plans/[redacted].md
+- A ITshopOfHorrors/episode2/src/game/feel.ts
+- A ITshopOfHorrors/episode2/src/components/ConsoleTag.tsx
+- M ITshopOfHorrors/episode2/src/game/rounds.ts
+- M ITshopOfHorrors/episode2/src/components/Inbound.tsx
+- A ITshopOfHorrors/episode2/src/game/worm.ts
+- A ITshopOfHorrors/episode2/src/components/WormGrid.tsx
+- M ITshopOfHorrors/episode2/src/App.tsx
+- M ITshopOfHorrors/episode2/src/index.css
+- A ~/AppData/Local/Temp/claude/8de4c25508181fb5/[redacted]/scratchpad/play-worm.mjs
+- A ~/AppData/Local/Temp/claude/8de4c25508181fb5/[redacted]/scratchpad/play-ta.mjs
+- M ITshopOfHorrors/episode2/CLAUDE.md
+- M ITshopOfHorrors/episode2-initial-plan.md
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/components" && python - <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/game" && sed -i 's/ intel: { whois:…`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/components" && python - <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/components" && python - <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors" && npx tsc --noEmit -p tsconfig.episode2.json 2…`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors" && grep -n "crt-sky\|--dim" episode2/src/index.…`
+- ran: +26 more
+
+## 2026-12-08 09:43 | Claude | turn 2 · session 9ea00286
+Asked: <task-notification>
+
+- said: The interaction pass on Trojan and AiTM is done, and the third mini-game, Worm → Botnet, is built and playable.
+
+## 2026-12-08 13:04 | Claude | turn 3 · session 9ea00286
+Asked: can we roll through the other must-have mini-games and i can test when i get home?
+
+- A ITshopOfHorrors/episode2/src/components/PhoneFlood.tsx
+- A ITshopOfHorrors/episode2/src/components/TrainStation.tsx
+- A ~/AppData/Local/Temp/claude/8de4c25508181fb5/[redacted]/scratchpad/play-mfa-info.mjs
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src" && cat >> game/feel.ts <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors" && grep -n -i -A3 "mfa\|infostealer\|stealer" e…`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2" && grep -rn "breached\|\"t3\"\|INFECT_…`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/components" && python - <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src/game" && python - <<'EOF'`
+- ran: `cd "C:/2-Obsidian-Claude-Vault/webApps/portfolio/games/ITshopOfHorrors/episode2/src" && python - <<'EOF'`
+- ran: +12 more
+- said: I built both remaining must-ship mini-games, MFA fatigue and Infostealer, so all five rounds are now playable.
+
