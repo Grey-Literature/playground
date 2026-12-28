@@ -862,6 +862,132 @@
             color: #f2b233;
         }
 
+        /* ---------- SQUIRREL SHOO preview: sunny picket fence, one cheeky burrow ---------- */
+        .squirrel-preview {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: linear-gradient(180deg, #53bdf2 0%, #c8ecff 48%, #63bd47 48%, #3e8c31 100%);
+            border-radius: 4px;
+        }
+
+        .squirrel-fence {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 30%;
+            height: 24px;
+            background:
+                repeating-linear-gradient(90deg, #f2cfa0 0 12px, transparent 12px 18px);
+            border-bottom: 3px solid #9c6630;
+            opacity: 0.92;
+        }
+
+        .squirrel-sun {
+            position: absolute;
+            top: 9px;
+            right: 16px;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffe052;
+            box-shadow: 0 0 10px rgba(255, 224, 82, 0.85);
+        }
+
+        .squirrel-mound {
+            position: absolute;
+            left: 50%;
+            bottom: 18px;
+            width: 58px;
+            height: 16px;
+            transform: translateX(-50%);
+            border-radius: 50%;
+            background: #4e2e14;
+            border: 3px solid #805028;
+            box-shadow: 0 4px 0 rgba(26, 68, 22, 0.35);
+            overflow: visible;
+        }
+
+        .squirrel-head {
+            position: absolute;
+            left: 50%;
+            bottom: 6px;
+            width: 24px;
+            height: 24px;
+            transform: translateX(-50%);
+            border-radius: 12px 12px 8px 8px;
+            background: #a86b3a;
+            border: 2px solid #5c3214;
+            animation: squirrel-pop 3s ease-in-out infinite;
+        }
+
+        .squirrel-head::before,
+        .squirrel-head::after {
+            content: "";
+            position: absolute;
+            top: -7px;
+            width: 7px;
+            height: 9px;
+            border-radius: 50%;
+            background: #a86b3a;
+            border: 2px solid #5c3214;
+        }
+
+        .squirrel-head::before { left: 1px; }
+        .squirrel-head::after { right: 1px; }
+
+        .squirrel-eye {
+            position: absolute;
+            top: 8px;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #1f1208;
+        }
+
+        .squirrel-eye.l { left: 5px; }
+        .squirrel-eye.r { right: 5px; }
+
+        .squirrel-acorn {
+            position: absolute;
+            top: 26%;
+            left: 22%;
+            font-size: 0.9rem;
+            line-height: 1;
+            animation: squirrel-toss 3s ease-in-out infinite;
+        }
+
+        .squirrel-caption {
+            position: absolute;
+            bottom: 3px;
+            left: 0.4rem;
+            right: 0.4rem;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #fff9e6;
+            text-shadow: 0 1px 2px rgba(45, 25, 8, 0.9);
+        }
+
+        @keyframes squirrel-pop {
+            0%, 16%, 100% { transform: translate(-50%, 6px); opacity: 0.2; }
+            32%, 68% { transform: translate(-50%, -14px); opacity: 1; }
+            82% { transform: translate(-50%, 4px); opacity: 0.6; }
+        }
+
+        @keyframes squirrel-toss {
+            0%, 28% { transform: translate(0, 0) scale(0.75) rotate(0deg); opacity: 0; }
+            45% { opacity: 1; }
+            72% { transform: translate(58px, -10px) scale(1.25) rotate(220deg); opacity: 1; }
+            86%, 100% { transform: translate(74px, 4px) scale(0.9) rotate(300deg); opacity: 0; }
+        }
+
         /* ---------- CHROMATIC CAULDRON preview: one ingredient, dubious vessel ---------- */
         .potion-preview {
             position: relative;
@@ -1296,7 +1422,9 @@
 
             .itshop-beam,
             .staplr-arm,
-            .itshop-cam {
+            .itshop-cam,
+            .squirrel-head,
+            .squirrel-acorn {
                 animation: none !important;
             }
 
@@ -1527,6 +1655,35 @@
                         <span class="staplr-arm" aria-hidden="true"></span>
                         <span class="staplr-stapler" aria-hidden="true"></span>
                         <span class="staplr-caption">TKT-4476 &middot; DOCUMENT RETENTION: SUCCESS</span>
+                    </div>
+                </div>
+            </a>
+
+            <a class="card" id="card-squirrel" href="./squirrelShoo/squirrel_shoo_backyard_garden_defense.html">
+                <span class="card-index">10</span>
+                <span class="play-badge">Play Now</span>
+                <span class="badge compatibility-tag">Touch or mouse</span>
+                <h2>Squirrel Shoo!</h2>
+                <p>
+                    The genuinely nice afternoon we warned you not to get used to.
+                    Goofy backyard squirrels &mdash; including pot-helmeted tanks
+                    and masked bandits &mdash; are raiding your five acorns and
+                    chucking spinning nuts straight at your face. Shoo them with a
+                    cartoon pitchfork, swat the incoming walnuts, and remember that
+                    none of this is a metaphor. Probably.
+                </p>
+                <div class="card-preview">
+                    <div class="squirrel-preview" aria-label="A cheerful backyard lawn and picket fence with a squirrel popping from a burrow and tossing an acorn">
+                        <span class="squirrel-sun" aria-hidden="true"></span>
+                        <span class="squirrel-fence" aria-hidden="true"></span>
+                        <span class="squirrel-acorn" aria-hidden="true">&#127792;</span>
+                        <span class="squirrel-mound" aria-hidden="true">
+                            <span class="squirrel-head">
+                                <span class="squirrel-eye l"></span>
+                                <span class="squirrel-eye r"></span>
+                            </span>
+                        </span>
+                        <span class="squirrel-caption">ACORN DEFENSE &middot; SHOO!</span>
                     </div>
                 </div>
             </a>

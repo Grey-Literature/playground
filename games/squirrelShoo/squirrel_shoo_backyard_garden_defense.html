@@ -1,0 +1,2717 @@
+<!DOCTYPE html>
+<!-- Squirrel Shoo! — born from a text message sent to Gemini, coded with Gemini Helium, wired into Misfire Arcade via Antigravity. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Squirrel Shoo! — Backyard Garden Defense · Misfire Arcade</title>
+<link rel="icon" type="image/png" href="../../favicon/RosettasKeysLogoFavi2-512x402.png">
+<style>
+  :root {
+    --sky-top: #5ec6f7;
+    --sky-bot: #cceeff;
+    --wood-dark: #5b3719;
+    --wood-mid: #8b5629;
+    --wood-light: #d79a55;
+    --cream: #fff9e6;
+    --leaf: #38a849;
+    --leaf-dark: #257a33;
+    --gold: #ffbe26;
+    --coral: #ff5b57;
+    --text-dark: #3d2511;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #4e9e42;
+    font-family: "Trebuchet MS", "Comic Sans MS", "Rounded Mplus 1c", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--text-dark);
+  }
+
+  #game-shell {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    min-height: 360px;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bot) 52%, #6ec04f 52%, #4e9e42 100%);
+  }
+
+  #game-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+  }
+
+  #game-canvas.playing-mouse {
+    cursor: none;
+  }
+
+  /* Top HUD Bar */
+  #hud {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    flex-wrap: nowrap;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    pointer-events: auto;
+  }
+
+  .hud-pill {
+    background: rgba(255, 249, 230, 0.94);
+    border: 3px solid var(--wood-mid);
+    border-radius: 999px;
+    padding: 4px 11px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-shadow: 0 3px 0 rgba(91, 55, 25, 0.32);
+    font-weight: 800;
+    font-size: clamp(12px, 2.2vw, 15px);
+    color: var(--text-dark);
+    white-space: nowrap;
+  }
+
+  .hud-back {
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.1s ease, background-color 0.15s ease;
+  }
+
+  .hud-back:hover {
+    background: #fff3c4;
+  }
+
+  .hud-back:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(91, 55, 25, 0.32);
+  }
+
+  .hud-label {
+    font-size: 0.72em;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #7c522c;
+  }
+
+  .hud-val {
+    font-size: 1.08em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #combo-pill {
+    background: #fff2b2;
+    border-color: #d98a16;
+    transition: transform 0.14s cubic-bezier(0.2, 1.8, 0.4, 1), background-color 0.2s;
+  }
+
+  #combo-pill.hot {
+    background: #ffd35c;
+    transform: scale(1.09);
+  }
+
+  #combo-pill.hidden-soft {
+    opacity: 0.45;
+  }
+
+  #timer-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #timer-bar-bg {
+    width: clamp(46px, 9vw, 90px);
+    height: 10px;
+    background: #e5d6b7;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 2px solid #9e6b36;
+  }
+
+  #timer-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #43c155, #a9e041);
+    border-radius: 999px;
+    transition: width 0.1s linear, background-color 0.25s;
+  }
+
+  #timer-bar-fill.urgent {
+    background: linear-gradient(90deg, #ff5147, #ff9933);
+  }
+
+  #lives-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: clamp(13px, 2.2vw, 16px);
+    line-height: 1;
+  }
+
+  .acorn-pip {
+    display: inline-block;
+    transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+  }
+
+  .acorn-pip.lost {
+    opacity: 0.24;
+    filter: grayscale(1);
+    transform: scale(0.75);
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 3px solid var(--wood-mid);
+    background: rgba(255, 249, 230, 0.95);
+    box-shadow: 0 3px 0 rgba(91, 55, 25, 0.32);
+    color: var(--text-dark);
+    font-size: 16px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.1s ease, background-color 0.15s ease;
+  }
+
+  .icon-btn:hover {
+    background: #fff3c4;
+  }
+
+  .icon-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 rgba(91, 55, 25, 0.32);
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(28, 52, 22, 0.32);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    transition: opacity 0.2s ease;
+  }
+
+  .overlay.hidden {
+    display: none;
+  }
+
+  .card {
+    background: var(--cream);
+    border: 5px solid var(--wood-mid);
+    border-radius: 28px;
+    box-shadow: 0 10px 0 var(--wood-dark), 0 18px 34px rgba(0, 0, 0, 0.28);
+    max-width: 440px;
+    width: 100%;
+    padding: 22px 22px 20px;
+    text-align: center;
+    position: relative;
+  }
+
+  .card-badge {
+    display: inline-block;
+    background: #ffe17d;
+    border: 2.5px solid #c97f14;
+    color: #5b3719;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 12px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+
+  h1.title {
+    margin: 2px 0 6px;
+    font-size: clamp(28px, 6vw, 40px);
+    line-height: 1.05;
+    color: #4f2b0f;
+    text-shadow: 0 2px 0 #f4c26b;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle {
+    margin: 0 0 14px;
+    font-size: clamp(14px, 2.5vw, 15.5px);
+    line-height: 1.38;
+    color: #6b4523;
+    font-weight: 600;
+  }
+
+  .legend-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 16px;
+    text-align: left;
+  }
+
+  .legend-item {
+    background: #fff1cc;
+    border: 2px solid #d4a657;
+    border-radius: 14px;
+    padding: 7px 9px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.2;
+    font-weight: 700;
+    color: #4f2f12;
+  }
+
+  .legend-dot {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    border: 2px solid rgba(91, 55, 25, 0.25);
+  }
+
+  .legend-sub {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #7d5328;
+    margin-top: 1px;
+  }
+
+  .btn-primary {
+    appearance: none;
+    border: 4px solid #1e6329;
+    background: linear-gradient(180deg, #5cd65d 0%, #31a843 100%);
+    color: #fff;
+    font-family: inherit;
+    font-size: clamp(18px, 3.6vw, 21px);
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    padding: 12px 30px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #1e6329, 0 10px 18px rgba(0, 0, 0, 0.2);
+    text-shadow: 0 2px 0 rgba(20, 70, 26, 0.6);
+    transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    width: 100%;
+    max-width: 240px;
+  }
+
+  .btn-primary:hover {
+    filter: brightness(1.06);
+  }
+
+  .btn-primary:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #1e6329, 0 4px 10px rgba(0, 0, 0, 0.2);
+  }
+
+  .best-note {
+    margin-top: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #7b512a;
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 12px 0 16px;
+  }
+
+  .stat-box {
+    background: #fff1cc;
+    border: 2.5px solid #d4a657;
+    border-radius: 14px;
+    padding: 8px 10px;
+  }
+
+  .stat-k {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #7c522c;
+    font-weight: 800;
+  }
+
+  .stat-v {
+    font-size: 22px;
+    font-weight: 900;
+    color: #4a2a0f;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .new-best-banner {
+    display: inline-block;
+    background: #ffcf33;
+    color: #5b3719;
+    border: 2.5px solid #c97f14;
+    font-weight: 900;
+    font-size: 12px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+    animation: bounceIn 0.5s ease;
+  }
+
+  .new-best-banner.hidden {
+    display: none;
+  }
+
+  @keyframes bounceIn {
+    0% { transform: scale(0.4); opacity: 0; }
+    60% { transform: scale(1.12); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+
+  /* SMS Helium Easter-Egg Toast (non-blocking) */
+  #sms-egg {
+    position: absolute;
+    top: max(62px, calc(env(safe-area-inset-top) + 52px));
+    left: 50%;
+    transform: translate(-50%, -18px);
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(390px, calc(100% - 24px));
+    padding: 9px 14px 9px 11px;
+    background: rgba(255, 249, 230, 0.97);
+    border: 3px solid var(--wood-mid);
+    border-radius: 18px;
+    box-shadow: 0 5px 0 rgba(91, 55, 25, 0.28), 0 10px 22px rgba(0, 0, 0, 0.2);
+    color: var(--text-dark);
+    font-size: 12.5px;
+    line-height: 1.3;
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+
+  #sms-egg.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+  }
+
+  #sms-egg.drift-out {
+    opacity: 0;
+    transform: translate(-50%, -56px);
+    pointer-events: none;
+    transition: opacity 0.7s ease, transform 0.9s ease-in;
+  }
+
+  .sms-balloon {
+    position: relative;
+    flex: 0 0 28px;
+    width: 28px;
+    height: 32px;
+    border-radius: 50% 50% 48% 48% / 56% 56% 44% 44%;
+    background: radial-gradient(circle at 34% 30%, #fff6b8, #ffd13b 58%, #e59b14);
+    border: 2px solid #8a5612;
+    box-shadow: inset -2px -3px 0 rgba(138, 86, 18, 0.18);
+    animation: helium-bob 2.2s ease-in-out infinite;
+  }
+
+  .sms-balloon::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -4px;
+    width: 6px;
+    height: 5px;
+    transform: translateX(-50%);
+    background: #c98314;
+    clip-path: polygon(50% 0, 0 100%, 100% 100%);
+  }
+
+  .sms-balloon::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -16px;
+    width: 1.5px;
+    height: 12px;
+    transform: translateX(-50%);
+    background: #8a5612;
+    opacity: 0.7;
+  }
+
+  .sms-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .sms-kicker {
+    font-size: 10px;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #b56514;
+  }
+
+  .sms-msg {
+    font-weight: 700;
+    color: #3d2511;
+  }
+
+  .sms-sig {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #7c522c;
+  }
+
+  @keyframes helium-bob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-4px) rotate(3deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sms-balloon { animation: none; }
+    #sms-egg,
+    #sms-egg.show,
+    #sms-egg.drift-out {
+      transform: translate(-50%, 0);
+      transition: opacity 0.25s ease;
+    }
+  }
+
+  @media (max-width: 560px) {
+    #sms-egg {
+      top: max(84px, calc(env(safe-area-inset-top) + 74px));
+      font-size: 11.5px;
+      padding: 8px 11px 8px 9px;
+    }
+    #hud {
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .hud-pill {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-width: 2.5px;
+    }
+    #timer-bar-bg {
+      display: none;
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      font-size: 14px;
+      border-width: 2.5px;
+    }
+    .card {
+      padding: 18px 16px 16px;
+      border-radius: 22px;
+    }
+    .legend-grid {
+      gap: 6px;
+    }
+    .legend-item {
+      padding: 6px 7px;
+      font-size: 11.5px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="game-shell">
+  <canvas id="game-canvas" aria-label="Squirrel Shoo backyard garden game"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <a class="hud-pill hud-back" href="../games-index.html" title="Back to Misfire Arcade" aria-label="Back to Misfire Arcade">&larr; Arcade</a>
+      <div class="hud-pill">
+        <span class="hud-label">Score</span>
+        <span class="hud-val" id="score-val">0</span>
+      </div>
+      <div class="hud-pill hidden-soft" id="combo-pill">
+        <span class="hud-label">Combo</span>
+        <span class="hud-val" id="combo-val">×1</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <div class="hud-pill" id="timer-wrap">
+        <span aria-hidden="true">⏱</span>
+        <span class="hud-val" id="time-val">60</span>
+        <div id="timer-bar-bg"><div id="timer-bar-fill"></div></div>
+      </div>
+      <div class="hud-pill" title="Acorns & veggies left">
+        <span id="lives-row"></span>
+      </div>
+      <button type="button" class="icon-btn" id="btn-mute" title="Mute or unmute sound" aria-label="Toggle sound">🔊</button>
+      <button type="button" class="icon-btn" id="btn-pause" title="Pause game" aria-label="Pause game">⏸</button>
+    </div>
+  </div>
+
+  <!-- Non-blocking SMS Helium Easter Egg -->
+  <div id="sms-egg" role="status" aria-live="polite" title="Tap to dismiss">
+    <span class="sms-balloon" aria-hidden="true"></span>
+    <div class="sms-copy">
+      <span class="sms-kicker" id="sms-egg-kicker">1 new text · backyard dispatch</span>
+      <span class="sms-msg" id="sms-egg-msg">This whole lawn started as a text message to Gemini.</span>
+      <span class="sms-sig">Gemini Helium &middot; wired in via Antigravity</span>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="title-overlay">
+    <div class="card">
+      <span class="card-badge">Backyard Defense</span>
+      <h1 class="title">Squirrel Shoo!</h1>
+      <p class="subtitle">Poke and shoo goofy squirrels — and swat away any nuts they chuck at you — before they swipe your acorns!</p>
+      <div class="legend-grid">
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#d99a5b;">🐿️</span>
+          <span>Rascal<span class="legend-sub">1 poke · +10 pts</span></span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#f27b4b;">🏃</span>
+          <span>Fast Bandit<span class="legend-sub">Quick · +20 pts</span></span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#b9b2aa;">🪴</span>
+          <span>Pot Helmet<span class="legend-sub">2 pokes · +30 pts</span></span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot" style="background:#ffe066;">🌰</span>
+          <span>Golden Acorn<span class="legend-sub">+25 pts &amp; +1 stash</span></span>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btn-play">Play!</button>
+      <div class="best-note" id="title-best">Best Score: 0</div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay hidden" id="pause-overlay">
+    <div class="card">
+      <span class="card-badge">Snack Break</span>
+      <h1 class="title">Paused</h1>
+      <p class="subtitle">The squirrels promise not to nibble anything while you're away.</p>
+      <div style="display:flex; flex-direction:column; gap:10px; align-items:center;">
+        <button type="button" class="btn-primary" id="btn-resume">Keep Playing</button>
+        <button type="button" class="btn-primary" id="btn-restart-pause" style="background:linear-gradient(180deg,#ffbe3d,#e08e1b); border-color:#8a5108; box-shadow:0 6px 0 #8a5108, 0 10px 18px rgba(0,0,0,0.2);">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div class="overlay hidden" id="gameover-overlay">
+    <div class="card">
+      <span class="new-best-banner hidden" id="new-best-banner">🏆 New Best Score!</span>
+      <h1 class="title" id="go-title">Garden Saved!</h1>
+      <p class="subtitle" id="go-subtitle">Great shooing! The veggies lived to crunch another day.</p>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-k">Final Score</div>
+          <div class="stat-v" id="go-score">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Best Score</div>
+          <div class="stat-v" id="go-best">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Shooed</div>
+          <div class="stat-v" id="go-shooed">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-k">Max Streak</div>
+          <div class="stat-v" id="go-combo">0</div>
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btn-replay">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- Constants ---
+  const GAME_DURATION = 60;
+  const MAX_LIVES = 5;
+  const STORAGE_BEST_KEY = 'squirrel_shoo_best_v1';
+  const STORAGE_MUTE_KEY = 'squirrel_shoo_mute_v1';
+
+  const COMIC_WORDS_HIT = ['SHOO!', 'BOINK!', 'POOF!', 'SCAT!', 'ZOOP!', 'HEY!'];
+  const COMIC_WORDS_BONK = ['BONK!', 'CLINK!', 'TINK!'];
+  const COMIC_WORDS_GOLD = ['YAY!', 'SHINY!', '+1 STASH!'];
+  const COMIC_WORDS_MISS = ['WHOOPS', 'MISSED', 'BOOP'];
+  const COMIC_WORDS_DEFLECT = ['SWAT!', 'SMACK!', 'HOME RUN!', 'NOPE!'];
+
+  // --- DOM ---
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score-val');
+  const comboPill = document.getElementById('combo-pill');
+  const comboEl = document.getElementById('combo-val');
+  const timeEl = document.getElementById('time-val');
+  const timerBarFill = document.getElementById('timer-bar-fill');
+  const livesRow = document.getElementById('lives-row');
+  const btnMute = document.getElementById('btn-mute');
+  const btnPause = document.getElementById('btn-pause');
+
+  const titleOverlay = document.getElementById('title-overlay');
+  const pauseOverlay = document.getElementById('pause-overlay');
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+  const titleBestEl = document.getElementById('title-best');
+
+  const btnPlay = document.getElementById('btn-play');
+  const btnResume = document.getElementById('btn-resume');
+  const btnRestartPause = document.getElementById('btn-restart-pause');
+  const btnReplay = document.getElementById('btn-replay');
+
+  const goTitle = document.getElementById('go-title');
+  const goSubtitle = document.getElementById('go-subtitle');
+  const goScore = document.getElementById('go-score');
+  const goBest = document.getElementById('go-best');
+  const goShooed = document.getElementById('go-shooed');
+  const goCombo = document.getElementById('go-combo');
+  const newBestBanner = document.getElementById('new-best-banner');
+  const smsEgg = document.getElementById('sms-egg');
+  const smsEggKicker = document.getElementById('sms-egg-kicker');
+  const smsEggMsg = document.getElementById('sms-egg-msg');
+
+  let smsEggShown = false;
+  let smsEggTimer = null;
+
+  function dismissSmsEgg() {
+    if (!smsEgg || !smsEgg.classList.contains('show')) return;
+    if (smsEggTimer) {
+      clearTimeout(smsEggTimer);
+      smsEggTimer = null;
+    }
+    smsEgg.classList.remove('show');
+    smsEgg.classList.add('drift-out');
+  }
+
+  function triggerSmsEgg(reason) {
+    if (smsEggShown || !smsEgg) return;
+    smsEggShown = true;
+    if (reason === 'swat') {
+      smsEggKicker.textContent = 'airmail · backyard dispatch';
+      smsEggMsg.textContent = 'Up with the helium! This game began as a text to Gemini.';
+    } else {
+      smsEggKicker.textContent = '1 new text · backyard dispatch';
+      smsEggMsg.textContent = 'Bonked loose a text: this whole game began as an SMS to Gemini.';
+    }
+    smsEgg.classList.remove('drift-out');
+    smsEgg.classList.add('show');
+    console.info('[Squirrel Shoo!] Origin dispatch — text message sent to Gemini · coded with Gemini Helium · wired into Misfire Arcade via Antigravity.');
+    smsEggTimer = setTimeout(dismissSmsEgg, 6200);
+  }
+
+  smsEgg.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    dismissSmsEgg();
+  });
+
+  // --- Safe Storage ---
+  function readStorage(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch {
+      return fallback;
+    }
+  }
+  function writeStorage(key, value) {
+    try {
+      localStorage.setItem(key, String(value));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // --- Audio Engine (Web Audio API) ---
+  class SoundFX {
+    constructor() {
+      this.ctx = null;
+      this.muted = readStorage(STORAGE_MUTE_KEY, '0') === '1';
+      this.updateIcon();
+    }
+
+    ensure() {
+      if (this.muted) return false;
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return true;
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      writeStorage(STORAGE_MUTE_KEY, this.muted ? '1' : '0');
+      this.updateIcon();
+      if (!this.muted) {
+        this.ensure();
+        this.playSqueak(1);
+      }
+    }
+
+    updateIcon() {
+      btnMute.textContent = this.muted ? '🔇' : '🔊';
+      btnMute.setAttribute('aria-label', this.muted ? 'Unmute sound' : 'Mute sound');
+    }
+
+    playSqueak(combo = 1) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const pitchBoost = Math.min(combo - 1, 6) * 55;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520 + pitchBoost, now);
+      osc.frequency.exponentialRampToValueAtTime(980 + pitchBoost, now + 0.065);
+      osc.frequency.exponentialRampToValueAtTime(640 + pitchBoost, now + 0.14);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    playBoing() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.09);
+      osc.frequency.exponentialRampToValueAtTime(260, now + 0.24);
+
+      lfo.frequency.setValueAtTime(28, now);
+      lfoGain.gain.setValueAtTime(40, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.27);
+      lfo.stop(now + 0.27);
+    }
+
+    playBonk() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(900, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    playGolden() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const notes = [587.33, 783.99, 987.77, 1174.66];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + i * 0.055;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.14, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.23);
+      });
+    }
+
+    playMiss() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.11);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    playYoink() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(130, now + 0.22);
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(700, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    }
+
+    playStart() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const notes = [392, 523.25, 659.25];
+      notes.forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + i * 0.07;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.14, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.19);
+      });
+    }
+
+    playGameOver(won) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const notes = won ? [523.25, 659.25, 783.99, 1046.5] : [330, 293.66, 261.63, 220];
+      notes.forEach((f, i) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const t = now + i * 0.11;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.15, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.35);
+      });
+    }
+
+    playToss() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(680, now + 0.16);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    }
+
+    playDeflect(combo = 1) {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const boost = Math.min(combo - 1, 5) * 40;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(420 + boost, now);
+      osc.frequency.exponentialRampToValueAtTime(920 + boost, now + 0.08);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.2, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.16);
+    }
+
+    playScreenBonk() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(75, now + 0.18);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.21);
+    }
+
+    playTick() {
+      if (!this.ensure()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      gain.gain.setValueAtTime(0.05, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+  }
+
+  const sfx = new SoundFX();
+
+  // --- Game State ---
+  let width = 800;
+  let height = 600;
+  let dpr = 1;
+
+  let mode = 'title'; // 'title' | 'playing' | 'paused' | 'gameover'
+  let score = 0;
+  let bestScore = parseInt(readStorage(STORAGE_BEST_KEY, '0'), 10) || 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let shooedCount = 0;
+  let lives = MAX_LIVES;
+  let timeLeft = GAME_DURATION;
+  let lastSecondTick = GAME_DURATION;
+
+  let spawnTimer = 0.5;
+  let shakeTimer = 0;
+  let shakeMag = 0;
+  let worldTime = 0;
+  let rafId = null;
+  let lastTs = 0;
+
+  // Clouds & scenery
+  const clouds = [
+    { x: 0.12, y: 0.13, s: 0.9, spd: 0.009 },
+    { x: 0.48, y: 0.09, s: 1.15, spd: 0.0065 },
+    { x: 0.82, y: 0.17, s: 0.78, spd: 0.011 }
+  ];
+
+  // Static flowers scattered around the lawn
+  const flowers = Array.from({ length: 18 }, (_, i) => ({
+    rx: (i * 0.173 + 0.04) % 0.96 + 0.02,
+    ry: 0.43 + ((i * 0.317) % 0.52),
+    color: ['#fff', '#ffe066', '#ff8fab', '#c8b6ff'][i % 4],
+    scale: 0.7 + (i % 3) * 0.2
+  }));
+
+  // 9 garden spots (3 rows x 3 cols) with perspective layout
+  const veggieTypes = ['carrot', 'acorn', 'tomato', 'carrot', 'pumpkin', 'acorn', 'tomato', 'acorn', 'carrot'];
+  const holes = Array.from({ length: 9 }, (_, i) => ({
+    id: i,
+    row: Math.floor(i / 3),
+    col: i % 3,
+    x: 0,
+    y: 0,
+    scale: 1,
+    veggie: veggieTypes[i],
+    veggieWobble: 0,
+    occupant: null // active squirrel or golden acorn
+  }));
+
+  // Particles & floating comic text
+  let particles = [];
+  let popups = [];
+  let flyingHats = [];
+  let thrownNuts = [];
+  let deflectCount = 0;
+  let splatFlash = 0;
+
+  // Pointer / Pitchfork state
+  const fork = {
+    x: 400,
+    y: 300,
+    targetX: 400,
+    targetY: 300,
+    visible: false,
+    isTouch: false,
+    fadeTimer: 0,
+    jabTimer: 0, // >0 while poking forward
+    tilt: 0
+  };
+
+  // --- Helpers ---
+  function rand(min, max) {
+    return Math.random() * (max - min) + min;
+  }
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function getMultiplier() {
+    if (combo >= 10) return 5;
+    if (combo >= 7) return 4;
+    if (combo >= 4) return 3;
+    if (combo >= 2) return 2;
+    return 1;
+  }
+
+  function renderLives() {
+    livesRow.innerHTML = '';
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const span = document.createElement('span');
+      span.className = 'acorn-pip' + (i >= lives ? ' lost' : '');
+      span.textContent = '🌰';
+      livesRow.appendChild(span);
+    }
+  }
+
+  function updateHUD() {
+    scoreEl.textContent = String(score);
+    const mult = getMultiplier();
+    comboEl.textContent = `×${mult}` + (combo >= 2 ? ` (${combo})` : '');
+    comboPill.classList.toggle('hot', combo >= 3);
+    comboPill.classList.toggle('hidden-soft', combo < 2);
+
+    const t = Math.ceil(timeLeft);
+    timeEl.textContent = String(Math.max(0, t));
+    const pct = clamp((timeLeft / GAME_DURATION) * 100, 0, 100);
+    timerBarFill.style.width = `${pct}%`;
+    timerBarFill.classList.toggle('urgent', timeLeft <= 12);
+
+    renderLives();
+    titleBestEl.textContent = `Best Score: ${bestScore}`;
+  }
+
+  // --- Resize & Layout ---
+  function layoutHoles() {
+    const isPortrait = height > width * 1.08;
+    const horizonY = Math.max(height * 0.34, 155);
+    const bottomY = height - Math.max(46, height * 0.08);
+    const usableH = Math.max(180, bottomY - horizonY);
+
+    const rowFracs = isPortrait ? [0.22, 0.56, 0.90] : [0.24, 0.57, 0.90];
+    const rowScales = isPortrait ? [0.76, 0.9, 1.04] : [0.80, 0.96, 1.12];
+    const baseUnit = clamp(Math.min(width / (isPortrait ? 3.55 : 4.7), usableH / 3.0), 54, 118);
+
+    holes.forEach((h) => {
+      const rf = rowFracs[h.row];
+      const spreadX = isPortrait
+        ? width * (0.28 + h.row * 0.025)
+        : Math.min(width * (0.20 + h.row * 0.032), 270 + h.row * 44);
+      const colOffset = h.col - 1; // -1, 0, +1
+      h.x = width * 0.5 + colOffset * spreadX;
+      h.y = horizonY + usableH * rf;
+      h.scale = (baseUnit / 96) * rowScales[h.row];
+    });
+  }
+
+  function resize() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    width = Math.max(300, Math.floor(rect.width));
+    height = Math.max(300, Math.floor(rect.height));
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layoutHoles();
+  }
+
+  // --- Spawning ---
+  function spawnEntity(isTitleDemo = false) {
+    const freeHoles = holes.filter((h) => !h.occupant);
+    if (freeHoles.length === 0) return;
+
+    const hole = pick(freeHoles);
+    const elapsed = GAME_DURATION - timeLeft;
+    const progress = clamp(elapsed / GAME_DURATION, 0, 1);
+
+    let type = 'regular';
+    const r = Math.random();
+    if (isTitleDemo) {
+      type = r < 0.7 ? 'regular' : (r < 0.9 ? 'bandit' : 'helmet');
+    } else if (r < 0.09) {
+      type = 'golden';
+    } else if (r < 0.09 + 0.14 + progress * 0.18) {
+      type = 'helmet';
+    } else if (r < 0.09 + 0.14 + progress * 0.18 + 0.18 + progress * 0.16) {
+      type = 'bandit';
+    } else {
+      type = 'regular';
+    }
+
+    let stay = 2.05;
+    let riseSpeed = 6.2;
+    let hp = 1;
+    let points = 10;
+
+    if (type === 'regular') {
+      stay = rand(1.55, 2.25) * (1 - progress * 0.34);
+      riseSpeed = 6.5 + progress * 2.2;
+      points = 10;
+    } else if (type === 'bandit') {
+      stay = rand(1.05, 1.55) * (1 - progress * 0.28);
+      riseSpeed = 9.0 + progress * 2.8;
+      points = 20;
+    } else if (type === 'helmet') {
+      stay = rand(2.1, 2.8) * (1 - progress * 0.26);
+      riseSpeed = 5.4 + progress * 1.6;
+      hp = 2;
+      points = 30;
+    } else if (type === 'golden') {
+      stay = rand(1.25, 1.65);
+      riseSpeed = 8.0;
+      points = 25;
+    }
+
+    if (isTitleDemo) {
+      stay = rand(1.6, 2.5);
+    }
+
+    hole.occupant = {
+      type,
+      hp,
+      maxHp: hp,
+      points,
+      state: 'rising', // 'rising' | 'up' | 'stunned' | 'falling' | 'laughing'
+      progress: 0,     // 0 = hidden, 1 = fully up
+      timer: 0,
+      stayDuration: Math.max(0.75, stay),
+      riseSpeed,
+      wobblePhase: Math.random() * Math.PI * 2,
+      hatOn: type === 'helmet',
+      hitFlash: 0,
+      isDemo: isTitleDemo,
+      snatchWarn: false,
+      hasThrown: false
+    };
+  }
+
+  // --- Effects ---
+  function addPopup(x, y, text, color = '#fff', size = 22) {
+    popups.push({
+      x,
+      y,
+      vy: -68,
+      text,
+      color,
+      size,
+      life: 0.78,
+      maxLife: 0.78,
+      rot: rand(-0.18, 0.18)
+    });
+  }
+
+  function addBurst(x, y, count = 10, colors = ['#ffe066', '#fff', '#ff9f43']) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + rand(-0.25, 0.25);
+      const spd = rand(70, 210);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - rand(30, 80),
+        size: rand(4, 9),
+        color: pick(colors),
+        shape: Math.random() < 0.55 ? 'star' : 'circle',
+        life: rand(0.35, 0.65),
+        maxLife: 0.65,
+        rot: rand(0, Math.PI * 2),
+        vr: rand(-8, 8)
+      });
+    }
+  }
+
+  function addDust(x, y, count = 6) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: x + rand(-18, 18),
+        y: y + rand(-6, 8),
+        vx: rand(-55, 55),
+        vy: rand(-45, -10),
+        size: rand(5, 11),
+        color: i % 2 === 0 ? '#e3c79e' : '#c6a273',
+        shape: 'circle',
+        life: rand(0.28, 0.48),
+        maxLife: 0.48,
+        rot: 0,
+        vr: 0
+      });
+    }
+  }
+
+  function launchHat(x, y, scale) {
+    flyingHats.push({
+      x,
+      y,
+      vx: rand(-160, 160),
+      vy: rand(-340, -240),
+      rot: 0,
+      vr: rand(-10, 10),
+      scale,
+      life: 0.95
+    });
+  }
+
+  function spawnThrownNut(hole) {
+    const startX = hole.x;
+    const startY = hole.y - 54 * hole.scale;
+    const targetX = clamp(width * 0.5 + rand(-width * 0.28, width * 0.28), 70, width - 70);
+    const targetY = clamp(height * 0.5 + rand(-height * 0.16, height * 0.2), 110, height - 90);
+    thrownNuts.push({
+      startX,
+      startY,
+      targetX,
+      targetY,
+      x: startX,
+      y: startY,
+      z: 0,           // 0 = at squirrel, 1 = hits screen
+      duration: rand(1.15, 1.55),
+      age: 0,
+      rot: 0,
+      vr: rand(9, 15) * (Math.random() < 0.5 ? 1 : -1),
+      deflected: false,
+      vx: 0,
+      vy: 0,
+      scale: hole.scale,
+      kind: Math.random() < 0.55 ? 'acorn' : 'walnut'
+    });
+    sfx.playToss();
+    addPopup(startX, startY - 30 * hole.scale, '!', '#ffe066', 24);
+  }
+
+  function triggerShake(mag = 5, dur = 0.14) {
+    shakeMag = Math.max(shakeMag, mag);
+    shakeTimer = Math.max(shakeTimer, dur);
+  }
+
+  // --- Game Controls ---
+  function startGame() {
+    sfx.ensure();
+    sfx.playStart();
+    mode = 'playing';
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    shooedCount = 0;
+    lives = MAX_LIVES;
+    timeLeft = GAME_DURATION;
+    lastSecondTick = GAME_DURATION;
+    spawnTimer = 0.35;
+    particles = [];
+    popups = [];
+    flyingHats = [];
+    thrownNuts = [];
+    deflectCount = 0;
+    splatFlash = 0;
+    holes.forEach((h) => {
+      h.occupant = null;
+      h.veggieWobble = 0;
+    });
+
+    titleOverlay.classList.add('hidden');
+    pauseOverlay.classList.add('hidden');
+    gameoverOverlay.classList.add('hidden');
+    canvas.classList.toggle('playing-mouse', !fork.isTouch);
+    updateHUD();
+    spawnEntity(false);
+  }
+
+  function togglePause() {
+    if (mode === 'playing') {
+      mode = 'paused';
+      pauseOverlay.classList.remove('hidden');
+      canvas.classList.remove('playing-mouse');
+    } else if (mode === 'paused') {
+      mode = 'playing';
+      pauseOverlay.classList.add('hidden');
+      canvas.classList.toggle('playing-mouse', !fork.isTouch);
+      lastTs = performance.now();
+    }
+  }
+
+  function endGame(won) {
+    mode = 'gameover';
+    canvas.classList.remove('playing-mouse');
+    sfx.playGameOver(won);
+
+    // Bonus for saved acorns
+    const bonus = won ? lives * 15 : 0;
+    score += bonus;
+
+    let isNewBest = false;
+    if (score > bestScore) {
+      bestScore = score;
+      writeStorage(STORAGE_BEST_KEY, bestScore);
+      isNewBest = true;
+    }
+
+    goTitle.textContent = won ? 'Garden Saved!' : 'Stash Raided!';
+    const swatNote = deflectCount > 0 ? ` (${deflectCount} nut${deflectCount === 1 ? '' : 's'} swatted!)` : '';
+    goSubtitle.textContent = won
+      ? `Awesome shooing! +${bonus} bonus pts for ${lives} saved acorn${lives === 1 ? '' : 's'}${swatNote}.`
+      : `Those cheeky squirrels got all 5 acorns${swatNote}! Give it another poke.`;
+    goScore.textContent = String(score);
+    goBest.textContent = String(bestScore);
+    goShooed.textContent = String(shooedCount);
+    goCombo.textContent = String(maxCombo);
+    newBestBanner.classList.toggle('hidden', !isNewBest);
+
+    gameoverOverlay.classList.remove('hidden');
+    updateHUD();
+  }
+
+  // --- Hit Detection ---
+  function handlePoke(px, py) {
+    if (mode !== 'playing') return;
+
+    fork.jabTimer = 0.16;
+
+    // Priority check: swat flying thrown nuts out of the air!
+    for (let i = thrownNuts.length - 1; i >= 0; i--) {
+      const n = thrownNuts[i];
+      if (n.deflected) continue;
+      const nutR = (26 + n.z * 26) * (fork.isTouch ? 1.35 : 1.15);
+      const dx = px - n.x;
+      const dy = py - n.y;
+      if (dx * dx + dy * dy <= nutR * nutR) {
+        n.deflected = true;
+        n.vx = (dx >= 0 ? -1 : 1) * rand(220, 380) + rand(-80, 80);
+        n.vy = rand(-420, -280);
+        n.vr = (dx >= 0 ? -1 : 1) * 20;
+        combo += 1;
+        maxCombo = Math.max(maxCombo, combo);
+        deflectCount += 1;
+        const mult = getMultiplier();
+        const pts = 15 * mult;
+        score += pts;
+        sfx.playDeflect(combo);
+        addPopup(n.x, n.y - 24, `${pick(COMIC_WORDS_DEFLECT)} +${pts}`, '#ffe55c', 22);
+        addBurst(n.x, n.y, 12, ['#ffe066', '#fff', '#a8ff78', '#ff9f43']);
+        triggerShake(5, 0.1);
+        updateHUD();
+        return;
+      }
+    }
+
+    // Check occupied holes front-to-back (highest y first) so front squirrels take priority
+    const candidates = holes
+      .filter((h) => h.occupant && h.occupant.progress > 0.2 && h.occupant.state !== 'stunned' && h.occupant.state !== 'falling')
+      .sort((a, b) => b.y - a.y);
+
+    let hitHole = null;
+    for (const h of candidates) {
+      const occ = h.occupant;
+      const s = h.scale;
+      const entY = h.y - (26 + occ.progress * 44) * s;
+      const hitRx = (fork.isTouch ? 58 : 48) * s;
+      const hitRy = (fork.isTouch ? 68 : 58) * s;
+      const dx = (px - h.x) / hitRx;
+      const dy = (py - entY) / hitRy;
+      if (dx * dx + dy * dy <= 1.0) {
+        hitHole = h;
+        break;
+      }
+    }
+
+    if (!hitHole) {
+      // Missed tap on empty grass/dirt
+      sfx.playMiss();
+      if (combo >= 2) {
+        addPopup(px, py - 18, 'STREAK!', '#ffd2c2', 16);
+      } else {
+        addPopup(px, py - 16, pick(COMIC_WORDS_MISS), '#fff3d6', 15);
+      }
+      combo = 0;
+      addDust(px, py, 5);
+      updateHUD();
+      return;
+    }
+
+    const occ = hitHole.occupant;
+    const hitY = hitHole.y - (32 + occ.progress * 42) * hitHole.scale;
+
+    if (occ.type === 'golden') {
+      // Bonus golden acorn!
+      sfx.playGolden();
+      combo += 1;
+      maxCombo = Math.max(maxCombo, combo);
+      const pts = occ.points * getMultiplier();
+      score += pts;
+      shooedCount += 1;
+      let label = pick(COMIC_WORDS_GOLD);
+      if (lives < MAX_LIVES) {
+        lives += 1;
+        label = '+1 ACORN!';
+      }
+      addPopup(hitHole.x, hitY - 24, `${label} +${pts}`, '#ffe55c', 22);
+      addBurst(hitHole.x, hitY, 14, ['#ffe066', '#fff8c4', '#ffaa22']);
+      occ.state = 'stunned';
+      occ.timer = 0.28;
+      triggerShake(4, 0.1);
+      updateHUD();
+      return;
+    }
+
+    occ.hp -= 1;
+    occ.hitFlash = 0.14;
+
+    if (occ.hp > 0) {
+      // Knocked off the flowerpot helmet!
+      sfx.playBonk();
+      occ.hatOn = false;
+      occ.timer = Math.max(0, occ.timer - 0.55); // brief extra window
+      launchHat(hitHole.x, hitY - 28 * hitHole.scale, hitHole.scale);
+      addBurst(hitHole.x, hitY - 12 * hitHole.scale, 8, ['#e88a5a', '#fff', '#ffe066']);
+      addPopup(hitHole.x, hitY - 30, pick(COMIC_WORDS_BONK), '#ffd26b', 22);
+      triggerShake(5, 0.1);
+      return;
+    }
+
+    // Full shoo!
+    combo += 1;
+    maxCombo = Math.max(maxCombo, combo);
+    shooedCount += 1;
+    const mult = getMultiplier();
+    const pts = occ.points * mult;
+    score += pts;
+
+    sfx.playSqueak(combo);
+    if (Math.random() < 0.65) {
+      sfx.playBoing();
+    }
+
+    occ.state = 'stunned';
+    occ.timer = 0.34;
+    hitHole.veggieWobble = 0.5;
+
+    const word = pick(COMIC_WORDS_HIT);
+    const label = mult > 1 ? `${word} +${pts}` : `${word} +${pts}`;
+    addPopup(hitHole.x, hitY - 26, label, mult >= 3 ? '#ffdf40' : '#ffffff', 20 + Math.min(mult, 4) * 2);
+    addBurst(hitHole.x, hitY, 11, ['#ffe066', '#ffffff', '#ff9e40', '#a8ff78']);
+    triggerShake(4 + Math.min(mult, 4), 0.12);
+    updateHUD();
+  }
+
+  // --- Input Listeners ---
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('pointermove', (e) => {
+    const pos = getCanvasPos(e);
+    fork.isTouch = e.pointerType === 'touch';
+    if (!fork.isTouch && mode === 'playing') {
+      canvas.classList.add('playing-mouse');
+    }
+    const dx = pos.x - fork.targetX;
+    fork.tilt = clamp(dx * 0.015, -0.35, 0.35);
+    fork.targetX = pos.x;
+    fork.targetY = pos.y;
+    fork.visible = true;
+    if (fork.isTouch) {
+      fork.fadeTimer = 0.45;
+    }
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    if (!fork.isTouch) fork.visible = false;
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    sfx.ensure();
+    const pos = getCanvasPos(e);
+    fork.isTouch = e.pointerType === 'touch';
+    fork.targetX = pos.x;
+    fork.targetY = pos.y;
+    fork.x = pos.x;
+    fork.y = pos.y;
+    fork.visible = true;
+    fork.fadeTimer = fork.isTouch ? 0.34 : 99;
+    canvas.classList.toggle('playing-mouse', mode === 'playing' && !fork.isTouch);
+    handlePoke(pos.x, pos.y);
+  });
+
+  btnMute.addEventListener('click', () => sfx.toggleMute());
+  btnPause.addEventListener('click', togglePause);
+  btnPlay.addEventListener('click', startGame);
+  btnResume.addEventListener('click', togglePause);
+  btnRestartPause.addEventListener('click', startGame);
+  btnReplay.addEventListener('click', startGame);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+      if (mode === 'playing' || mode === 'paused') togglePause();
+    } else if (e.key.toLowerCase() === 'm') {
+      sfx.toggleMute();
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  // --- Update Loop ---
+  function update(dt) {
+    worldTime += dt;
+
+    // Clouds drift in all states
+    for (const c of clouds) {
+      c.x += c.spd * dt;
+      if (c.x > 1.18) c.x = -0.18;
+    }
+
+    // Smooth pitchfork movement
+    fork.x += (fork.targetX - fork.x) * Math.min(1, dt * 24);
+    fork.y += (fork.targetY - fork.y) * Math.min(1, dt * 24);
+    fork.tilt *= Math.pow(0.05, dt);
+    if (fork.jabTimer > 0) fork.jabTimer = Math.max(0, fork.jabTimer - dt);
+    if (fork.isTouch && fork.fadeTimer > 0) {
+      fork.fadeTimer -= dt;
+      if (fork.fadeTimer <= 0) fork.visible = false;
+    }
+
+    // Screen shake
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+      if (shakeTimer === 0) shakeMag = 0;
+    }
+
+    if (mode === 'paused') return;
+
+    // Title screen playful ambient squirrels
+    if (mode === 'title') {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const activeCount = holes.filter((h) => h.occupant).length;
+        if (activeCount < 2) spawnEntity(true);
+        spawnTimer = rand(0.9, 1.5);
+      }
+    }
+
+    // Active game timer & spawning
+    if (mode === 'playing') {
+      timeLeft -= dt;
+      const curSec = Math.ceil(timeLeft);
+      if (curSec < lastSecondTick && curSec <= 10 && curSec > 0) {
+        sfx.playTick();
+      }
+      lastSecondTick = curSec;
+
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        endGame(true);
+        return;
+      }
+
+      const progress = clamp((GAME_DURATION - timeLeft) / GAME_DURATION, 0, 1);
+      const maxSimultaneous = progress < 0.25 ? 2 : (progress < 0.65 ? 3 : 4);
+      const activeCount = holes.filter((h) => h.occupant).length;
+
+      spawnTimer -= dt;
+      if (spawnTimer <= 0 && activeCount < maxSimultaneous) {
+        spawnEntity(false);
+        const minGap = 0.42 - progress * 0.14;
+        const maxGap = 1.05 - progress * 0.36;
+        spawnTimer = rand(Math.max(0.24, minGap), Math.max(0.5, maxGap));
+      }
+
+      updateHUD();
+    }
+
+    // Update holes & occupants
+    for (const h of holes) {
+      if (h.veggieWobble > 0) h.veggieWobble = Math.max(0, h.veggieWobble - dt * 1.8);
+      const occ = h.occupant;
+      if (!occ) continue;
+
+      if (occ.hitFlash > 0) occ.hitFlash = Math.max(0, occ.hitFlash - dt);
+
+      if (occ.state === 'rising') {
+        occ.progress += dt * occ.riseSpeed;
+        if (occ.progress >= 1) {
+          occ.progress = 1;
+          occ.state = 'up';
+          occ.timer = 0;
+        }
+      } else if (occ.state === 'up') {
+        occ.timer += dt;
+        // Cheeky squirrels sometimes toss a spinning nut toward the player!
+        if (
+          mode === 'playing' &&
+          !occ.isDemo &&
+          occ.type !== 'golden' &&
+          !occ.hasThrown &&
+          occ.timer > 0.35 &&
+          occ.timer < occ.stayDuration - 0.35 &&
+          thrownNuts.filter((n) => !n.deflected).length < 2
+        ) {
+          const throwChance = occ.type === 'bandit' ? 0.52 : (occ.type === 'helmet' ? 0.42 : 0.26);
+          if (Math.random() < throwChance * dt * 1.8) {
+            occ.hasThrown = true;
+            spawnThrownNut(h);
+          }
+        }
+        // Little impatient wiggle in final 0.5s
+        occ.snatchWarn = occ.type !== 'golden' && !occ.isDemo && (occ.stayDuration - occ.timer < 0.55);
+        if (occ.snatchWarn) {
+          h.veggieWobble = Math.max(h.veggieWobble, 0.25);
+        }
+        if (occ.timer >= occ.stayDuration) {
+          if (occ.type !== 'golden' && !occ.isDemo && mode === 'playing') {
+            // Squirrel swipes an acorn!
+            sfx.playYoink();
+            lives = Math.max(0, lives - 1);
+            combo = 0;
+            addPopup(h.x, h.y - 68 * h.scale, 'YOINK! -1 🌰', '#ff857a', 19);
+            triggerShake(6, 0.18);
+            occ.state = 'laughing';
+            occ.timer = 0.26;
+            updateHUD();
+            if (lives <= 0) {
+              h.occupant = null;
+              endGame(false);
+              return;
+            }
+          } else {
+            occ.state = 'falling';
+          }
+        }
+      } else if (occ.state === 'laughing') {
+        occ.timer -= dt;
+        if (occ.timer <= 0) {
+          occ.state = 'falling';
+        }
+      } else if (occ.state === 'stunned') {
+        occ.timer -= dt;
+        if (occ.timer <= 0) {
+          occ.state = 'falling';
+        }
+      } else if (occ.state === 'falling') {
+        occ.progress -= dt * 7.8;
+        if (occ.progress <= 0) {
+          h.occupant = null;
+        }
+      }
+    }
+
+    // Particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy += 320 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+    }
+
+    // Popups
+    for (let i = popups.length - 1; i >= 0; i--) {
+      const pop = popups[i];
+      pop.life -= dt;
+      if (pop.life <= 0) {
+        popups.splice(i, 1);
+        continue;
+      }
+      pop.y += pop.vy * dt;
+      pop.vy *= Math.pow(0.25, dt);
+    }
+
+    // Screen splat flash decay
+    if (splatFlash > 0) splatFlash = Math.max(0, splatFlash - dt * 2.2);
+
+    // Thrown nuts
+    for (let i = thrownNuts.length - 1; i >= 0; i--) {
+      const n = thrownNuts[i];
+      n.rot += n.vr * dt;
+      if (n.deflected) {
+        n.vy += 860 * dt;
+        n.x += n.vx * dt;
+        n.y += n.vy * dt;
+        if (mode === 'playing' && n.y < 0) {
+          triggerSmsEgg('swat');
+        }
+        if (n.y > height + 80 || n.x < -100 || n.x > width + 100) {
+          thrownNuts.splice(i, 1);
+        }
+        continue;
+      }
+      n.age += dt;
+      n.z = clamp(n.age / n.duration, 0, 1);
+      // Parabolic arc as nut flies toward the camera
+      const arc = Math.sin(n.z * Math.PI) * 95;
+      n.x = n.startX + (n.targetX - n.startX) * n.z;
+      n.y = n.startY + (n.targetY - n.startY) * n.z - arc;
+
+      if (n.z >= 1) {
+        // Bonked the screen! Harmless & silly: shakes camera & resets combo
+        if (mode === 'playing') {
+          sfx.playScreenBonk();
+          combo = 0;
+          splatFlash = 0.65;
+          triggerShake(9, 0.22);
+          addBurst(n.x, n.y, 10, ['#d9a266', '#8f5623', '#fff2c2']);
+          addPopup(n.x, n.y - 18, 'BONK!', '#ff9f7a', 26);
+          triggerSmsEgg('bonk');
+          updateHUD();
+        }
+        thrownNuts.splice(i, 1);
+      }
+    }
+
+    // Flying helmets
+    for (let i = flyingHats.length - 1; i >= 0; i--) {
+      const fh = flyingHats[i];
+      fh.life -= dt;
+      if (fh.life <= 0) {
+        flyingHats.splice(i, 1);
+        continue;
+      }
+      fh.vy += 760 * dt;
+      fh.x += fh.vx * dt;
+      fh.y += fh.vy * dt;
+      fh.rot += fh.vr * dt;
+    }
+  }
+
+  // --- Drawing Helpers ---
+  function drawCloud(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.arc(-28, 6, 22, 0, Math.PI * 2);
+    ctx.arc(-4, -8, 28, 0, Math.PI * 2);
+    ctx.arc(28, 4, 24, 0, Math.PI * 2);
+    ctx.arc(0, 10, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSun() {
+    const sx = width * 0.87;
+    const sy = Math.min(height * 0.16, 110);
+    const r = clamp(Math.min(width, height) * 0.068, 30, 48);
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    // Spinning rays
+    ctx.save();
+    ctx.rotate(worldTime * 0.18);
+    ctx.fillStyle = 'rgba(255, 228, 92, 0.55)';
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate((Math.PI * 2) / 10);
+      ctx.beginPath();
+      ctx.moveTo(-6, -r - 2);
+      ctx.lineTo(0, -r - 16);
+      ctx.lineTo(6, -r - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Sun body
+    ctx.fillStyle = '#ffe052';
+    ctx.strokeStyle = '#f2a91b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute sleepy smile
+    ctx.fillStyle = '#995b00';
+    ctx.beginPath();
+    ctx.arc(-r * 0.28, -r * 0.08, r * 0.09, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, -r * 0.08, r * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#995b00';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, r * 0.08, r * 0.24, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawSunflower(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    // Stem
+    ctx.strokeStyle = '#2d8a39';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 44);
+    ctx.stroke();
+    // Petals
+    ctx.fillStyle = '#ffcf29';
+    for (let i = 0; i < 10; i++) {
+      ctx.save();
+      ctx.rotate((Math.PI * 2 * i) / 10 + Math.sin(worldTime * 1.4 + x) * 0.05);
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 5, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#633818';
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    const horizonY = Math.max(height * 0.34, 155);
+
+    // Sky
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    skyGrad.addColorStop(0, '#53bdf2');
+    skyGrad.addColorStop(1, '#d3f1ff');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, horizonY + 10);
+
+    drawSun();
+
+    // Clouds
+    for (const c of clouds) {
+      drawCloud(c.x * width, c.y * Math.min(horizonY, 260) + 20, c.s * clamp(width / 900, 0.65, 1.15));
+    }
+
+    // Distant rounded bushes/trees
+    ctx.fillStyle = '#47a846';
+    for (let i = 0; i < 7; i++) {
+      const bx = (i / 6) * width;
+      const br = 44 + (i % 3) * 18;
+      ctx.beginPath();
+      ctx.arc(bx, horizonY - 22, br, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Sunflowers peeking behind fence
+    const sfCount = Math.max(3, Math.floor(width / 220));
+    for (let i = 0; i < sfCount; i++) {
+      const sx = (i + 0.5) * (width / sfCount);
+      drawSunflower(sx, horizonY - 46 + (i % 2) * 8, 0.85);
+    }
+
+    // Wooden picket fence
+    const fenceTop = horizonY - 38;
+    const fenceH = 44;
+    ctx.fillStyle = '#d99e60';
+    ctx.strokeStyle = '#7d4d20';
+    ctx.lineWidth = 2;
+    ctx.fillRect(0, fenceTop + 10, width, 8);
+    ctx.fillRect(0, fenceTop + 26, width, 8);
+
+    const picketW = 24;
+    const gap = 10;
+    const step = picketW + gap;
+    for (let x = -4; x < width + step; x += step) {
+      ctx.fillStyle = '#f2cfa0';
+      ctx.beginPath();
+      ctx.moveTo(x, fenceTop + fenceH);
+      ctx.lineTo(x, fenceTop + 10);
+      ctx.lineTo(x + picketW / 2, fenceTop);
+      ctx.lineTo(x + picketW, fenceTop + 10);
+      ctx.lineTo(x + picketW, fenceTop + fenceH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Rolling sunny lawn
+    const grassGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+    grassGrad.addColorStop(0, '#72c94f');
+    grassGrad.addColorStop(0.55, '#59b040');
+    grassGrad.addColorStop(1, '#3e8c31');
+    ctx.fillStyle = grassGrad;
+    ctx.fillRect(0, horizonY, width, height - horizonY);
+
+    // Subtle mown lawn stripes for depth
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    const stripeCount = 6;
+    for (let i = 0; i < stripeCount; i += 2) {
+      const sy = horizonY + (i / stripeCount) * (height - horizonY);
+      const sh = (height - horizonY) / stripeCount;
+      ctx.fillRect(0, sy, width, sh);
+    }
+
+    // Tiny lawn flowers
+    for (const f of flowers) {
+      const fx = f.rx * width;
+      const fy = f.ry * height;
+      if (fy < horizonY + 12) continue;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.scale(f.scale, f.scale);
+      ctx.fillStyle = f.color;
+      for (let p = 0; p < 5; p++) {
+        ctx.rotate((Math.PI * 2) / 5);
+        ctx.beginPath();
+        ctx.arc(0, -4.5, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffbe26';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawVeggie(type, x, y, s, wobble) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    if (wobble > 0) {
+      ctx.rotate(Math.sin(worldTime * 36) * wobble * 0.25);
+    }
+
+    if (type === 'carrot') {
+      // Leafy top
+      ctx.fillStyle = '#2da83e';
+      ctx.beginPath();
+      ctx.ellipse(-6, -18, 5, 11, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(0, -21, 5, 12, 0, 0, Math.PI * 2);
+      ctx.ellipse(6, -18, 5, 11, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      // Body
+      ctx.fillStyle = '#ff7b24';
+      ctx.strokeStyle = '#a64308';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, -10);
+      ctx.quadraticCurveTo(0, -16, 10, -10);
+      ctx.lineTo(0, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (type === 'tomato') {
+      ctx.fillStyle = '#e93e36';
+      ctx.strokeStyle = '#8f1b15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 13, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Shine
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(-4.5, -5, 4, 2.5, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      // Stem
+      ctx.fillStyle = '#2e9e3d';
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(-6, -15);
+      ctx.lineTo(-1, -12);
+      ctx.lineTo(0, -17);
+      ctx.lineTo(2, -12);
+      ctx.lineTo(7, -15);
+      ctx.closePath();
+      ctx.fill();
+    } else if (type === 'pumpkin') {
+      ctx.fillStyle = '#ff9429';
+      ctx.strokeStyle = '#9c4b00';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(-6, -2, 8, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(6, -2, 8, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -1, 8, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#47942a';
+      ctx.fillRect(-2.5, -17, 5, 7);
+    } else {
+      // Acorn
+      ctx.fillStyle = '#c47b35';
+      ctx.strokeStyle = '#63350f';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 10, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Cap
+      ctx.fillStyle = '#704019';
+      ctx.beginPath();
+      ctx.ellipse(0, -9, 12, 6, 0, Math.PI, 0);
+      ctx.lineTo(12, -8);
+      ctx.quadraticCurveTo(0, -5, -12, -8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Stem
+      ctx.strokeStyle = '#4d2b10';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(2, -19);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGoldenAcorn(x, y, s, occ) {
+    const bounce = Math.sin(worldTime * 8 + occ.wobblePhase) * 4;
+    ctx.save();
+    ctx.translate(x, y + bounce);
+    ctx.scale(s, s);
+
+    // Glow halo
+    const glowR = 34 + Math.sin(worldTime * 10) * 4;
+    const grd = ctx.createRadialGradient(0, -12, 6, 0, -12, glowR);
+    grd.addColorStop(0, 'rgba(255, 238, 120, 0.85)');
+    grd.addColorStop(1, 'rgba(255, 220, 60, 0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(0, -12, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Acorn body
+    ctx.fillStyle = '#ffd538';
+    ctx.strokeStyle = '#9c6300';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 20, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cap
+    ctx.fillStyle = '#c47b14';
+    ctx.beginPath();
+    ctx.ellipse(0, -24, 24, 11, 0, Math.PI, 0);
+    ctx.quadraticCurveTo(0, -15, -24, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Stem
+    ctx.strokeStyle = '#754400';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(5, -44);
+    ctx.stroke();
+
+    // Sparkle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(-7, -10, 5, 8, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawFlowerpotHat(x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = '#d46b3e';
+    ctx.strokeStyle = '#733015';
+    ctx.lineWidth = 2.6;
+    // Upside down terracotta pot
+    ctx.beginPath();
+    ctx.moveTo(-22, -2);
+    ctx.lineTo(-15, -26);
+    ctx.lineTo(15, -26);
+    ctx.lineTo(22, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Rim
+    ctx.fillStyle = '#e67e50';
+    ctx.beginPath();
+    ctx.roundRect(-25, -4, 50, 9, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSquirrel(x, y, s, occ) {
+    const isBandit = occ.type === 'bandit';
+    const isHelmet = occ.type === 'helmet';
+    const furMain = isBandit ? '#d96a2b' : (isHelmet ? '#8f8880' : '#a86b3a');
+    const furDark = isBandit ? '#993d12' : (isHelmet ? '#5e5750' : '#693c1b');
+    const belly = isBandit ? '#ffe1c2' : (isHelmet ? '#e3ddd7' : '#f2d3ad');
+
+    const bob = Math.sin(worldTime * (isBandit ? 15 : 10) + occ.wobblePhase) * 2.5;
+    const warnShake = occ.snatchWarn ? Math.sin(worldTime * 42) * 3.5 : 0;
+
+    ctx.save();
+    ctx.translate(x + warnShake, y + bob);
+    ctx.scale(s, s);
+
+    if (occ.state === 'stunned') {
+      ctx.scale(1.16, 0.80);
+    }
+
+    // Fluffy curled tail behind body
+    ctx.save();
+    ctx.translate(22, -8);
+    ctx.rotate(Math.sin(worldTime * 9 + occ.wobblePhase) * 0.14);
+    ctx.fillStyle = furMain;
+    ctx.strokeStyle = furDark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 10);
+    ctx.bezierCurveTo(28, 6, 36, -34, 14, -42);
+    ctx.bezierCurveTo(-2, -46, -4, -20, 8, -14);
+    ctx.bezierCurveTo(18, -10, 12, 4, 0, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Ears
+    const drawEar = (ex, tilt) => {
+      ctx.save();
+      ctx.translate(ex, -46);
+      ctx.rotate(tilt);
+      ctx.fillStyle = furMain;
+      ctx.strokeStyle = furDark;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f2a29e';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 4.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    drawEar(-16, -0.25);
+    drawEar(16, 0.25);
+
+    // Body / head rounded bean shape
+    ctx.fillStyle = occ.hitFlash > 0 ? '#fff5c2' : furMain;
+    ctx.strokeStyle = furDark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 27, 36, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Belly patch
+    ctx.fillStyle = belly;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 16, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chubby cheeks
+    ctx.fillStyle = belly;
+    ctx.beginPath();
+    ctx.ellipse(-12, -16, 11, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(12, -16, 11, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bandit mask!
+    if (isBandit) {
+      ctx.fillStyle = '#332924';
+      ctx.beginPath();
+      ctx.roundRect(-24, -36, 48, 16, 8);
+      ctx.fill();
+    }
+
+    // Eyes
+    if (occ.state === 'stunned') {
+      // Goofy spiral / X eyes
+      ctx.strokeStyle = '#2b180b';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      [-10, 10].forEach((ex) => {
+        ctx.beginPath();
+        ctx.moveTo(ex - 4, -32);
+        ctx.lineTo(ex + 4, -24);
+        ctx.moveTo(ex + 4, -32);
+        ctx.lineTo(ex - 4, -24);
+        ctx.stroke();
+      });
+    } else {
+      [-10, 10].forEach((ex) => {
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#2b180b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(ex, -28, 7, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1f1208';
+        ctx.beginPath();
+        ctx.arc(ex + (occ.snatchWarn ? Math.sin(worldTime * 20) : 0), -27, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - 1.3, -29, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // Little pink/brown button nose
+    ctx.fillStyle = '#4a2614';
+    ctx.beginPath();
+    ctx.ellipse(0, -19, 5.5, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mouth & goofy buck teeth
+    if (occ.state === 'stunned') {
+      ctx.fillStyle = '#8c2d2d';
+      ctx.strokeStyle = '#3b1c0c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -9, 7, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (occ.state === 'laughing') {
+      ctx.fillStyle = '#c43b3b';
+      ctx.strokeStyle = '#3b1c0c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, -12, 9, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#4a2614';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -13);
+      ctx.quadraticCurveTo(0, -9, 6, -13);
+      ctx.stroke();
+      // Buck teeth!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#4a2614';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-5, -12, 5, 7);
+      ctx.strokeRect(-5, -12, 5, 7);
+      ctx.fillRect(0, -12, 5, 7);
+      ctx.strokeRect(0, -12, 5, 7);
+    }
+
+    // Paws holding onto the mound
+    ctx.fillStyle = furMain;
+    ctx.strokeStyle = furDark;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(-18, 4, 8, 6, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(18, 4, 8, 6, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Flowerpot helmet if active
+    if (occ.hatOn) {
+      drawFlowerpotHat(0, -39, 1.0);
+    }
+
+    ctx.restore();
+  }
+
+  function drawHole(h) {
+    const s = h.scale;
+    const x = h.x;
+    const y = h.y;
+
+    // Shadow under soil mound
+    ctx.fillStyle = 'rgba(26, 68, 22, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 10 * s, 54 * s, 18 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dark burrow opening behind squirrel
+    ctx.fillStyle = '#3d2210';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 42 * s, 16 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Clipped area above the front rim so squirrels emerge cleanly from the hole!
+    if (h.occupant) {
+      const occ = h.occupant;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x - 95 * s, y - 160 * s, 190 * s, 165 * s);
+      ctx.clip();
+
+      const entY = y + (44 - occ.progress * 54) * s;
+      if (occ.type === 'golden') {
+        drawGoldenAcorn(x, entY, s, occ);
+      } else {
+        drawSquirrel(x, entY, s, occ);
+      }
+      ctx.restore();
+    }
+
+    // Front soil rim (covers squirrel feet nicely)
+    ctx.fillStyle = '#805028';
+    ctx.strokeStyle = '#4e2e14';
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 11 * s, 50 * s, 16 * s, 0, 0, Math.PI);
+    ctx.quadraticCurveTo(x, y + 4 * s, x - 50 * s, y + 11 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Soil highlight pebbles
+    ctx.fillStyle = '#9e683b';
+    ctx.beginPath();
+    ctx.ellipse(x - 20 * s, y + 12 * s, 7 * s, 4 * s, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(x + 18 * s, y + 13 * s, 8 * s, 4 * s, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Protected veggie/acorn sitting playfully on the front-left of the mound
+    drawVeggie(h.veggie, x - 44 * s, y + 14 * s, 0.85 * s, h.veggieWobble);
+  }
+
+  function drawPitchfork() {
+    if (!fork.visible || mode !== 'playing') return;
+
+    const jab = fork.jabTimer > 0 ? Math.sin((fork.jabTimer / 0.16) * Math.PI) : 0;
+    const alpha = fork.isTouch ? clamp(fork.fadeTimer / 0.18, 0, 1) : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(fork.x, fork.y);
+    ctx.rotate(-0.42 + fork.tilt - jab * 0.22);
+    ctx.translate(0, jab * -18);
+
+    // Impact sparkle ring during jab
+    if (jab > 0.35) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 240, 120, ${jab * 0.9})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, -10, 14 + (1 - jab) * 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Wooden handle
+    ctx.fillStyle = '#c4833e';
+    ctx.strokeStyle = '#5c3513';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-6, 18, 12, 82, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Metal collar
+    ctx.fillStyle = '#9aa6b2';
+    ctx.strokeStyle = '#404b54';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-8, 12, 16, 11, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Friendly rounded cartoon pitchfork head (3 prongs)
+    ctx.fillStyle = '#d3dde6';
+    ctx.strokeStyle = '#404b54';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    ctx.beginPath();
+    // Base crossbar
+    ctx.moveTo(-20, 12);
+    ctx.quadraticCurveTo(-20, 2, -16, -24);
+    ctx.quadraticCurveTo(-16, -32, -12, -32);
+    ctx.quadraticCurveTo(-8, -32, -8, -24);
+    ctx.lineTo(-8, 4);
+    ctx.lineTo(-4, 4);
+    ctx.lineTo(-4, -28);
+    ctx.quadraticCurveTo(-4, -36, 0, -36);
+    ctx.quadraticCurveTo(4, -36, 4, -28);
+    ctx.lineTo(4, 4);
+    ctx.lineTo(8, 4);
+    ctx.lineTo(8, -24);
+    ctx.quadraticCurveTo(8, -32, 12, -32);
+    ctx.quadraticCurveTo(16, -32, 16, -24);
+    ctx.quadraticCurveTo(20, 2, 20, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawStar(cx, cy, r, spikes = 5) {
+    ctx.beginPath();
+    for (let i = 0; i < spikes * 2; i++) {
+      const rad = (i * Math.PI) / spikes - Math.PI / 2;
+      const dist = i % 2 === 0 ? r : r * 0.45;
+      const x = cx + Math.cos(rad) * dist;
+      const y = cy + Math.sin(rad) * dist;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawThrownNuts() {
+    for (const n of thrownNuts) {
+      const sz = n.deflected ? 1.15 : (0.58 + n.z * 1.45);
+      ctx.save();
+      ctx.translate(n.x, n.y);
+
+      // Subtle growing warning ring on incoming nuts so they're easy to spot & swat
+      if (!n.deflected) {
+        const ringR = 26 * sz;
+        ctx.strokeStyle = n.z > 0.65
+          ? `rgba(255, 85, 70, ${0.55 + Math.sin(worldTime * 30) * 0.3})`
+          : 'rgba(255, 232, 110, 0.48)';
+        ctx.lineWidth = n.z > 0.65 ? 3.5 : 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.rotate(n.rot);
+      ctx.scale(sz, sz);
+
+      if (n.kind === 'walnut') {
+        ctx.fillStyle = '#c9975a';
+        ctx.strokeStyle = '#66401a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 14, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Wrinkle seam
+        ctx.strokeStyle = '#7d4f20';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.bezierCurveTo(-4, -4, 4, 4, 0, 14);
+        ctx.stroke();
+      } else {
+        // Spinning acorn projectile
+        ctx.fillStyle = '#d18238';
+        ctx.strokeStyle = '#5e310c';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 3, 12, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#754118';
+        ctx.beginPath();
+        ctx.ellipse(0, -6, 15, 7, 0, Math.PI, 0);
+        ctx.lineTo(15, -5);
+        ctx.quadraticCurveTo(0, -1, -15, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    // Flying hats
+    for (const fh of flyingHats) {
+      ctx.save();
+      ctx.globalAlpha = clamp(fh.life * 1.4, 0, 1);
+      ctx.translate(fh.x, fh.y);
+      ctx.rotate(fh.rot);
+      drawFlowerpotHat(0, 12, fh.scale * 0.95);
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of particles) {
+      ctx.save();
+      ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.shape === 'star') {
+        drawStar(0, 0, p.size, 5);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Comic popups
+    for (const pop of popups) {
+      const alpha = clamp(pop.life / (pop.maxLife * 0.55), 0, 1);
+      const scale = 0.85 + Math.sin(Math.min(1, (1 - pop.life / pop.maxLife) * 3) * (Math.PI / 2)) * 0.25;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(pop.x, pop.y);
+      ctx.rotate(pop.rot);
+      ctx.scale(scale, scale);
+      ctx.font = `900 ${pop.size}px "Trebuchet MS", "Comic Sans MS", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#3b210d';
+      ctx.strokeText(pop.text, 0, 0);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  function render() {
+    ctx.save();
+    if (shakeTimer > 0) {
+      const sx = (Math.random() - 0.5) * 2 * shakeMag;
+      const sy = (Math.random() - 0.5) * 2 * shakeMag;
+      ctx.translate(sx, sy);
+    }
+
+    drawBackground();
+
+    // Draw holes back-to-front by row
+    for (const h of holes) {
+      drawHole(h);
+    }
+
+    drawEffects();
+    drawThrownNuts();
+    drawPitchfork();
+    if (splatFlash > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 224, 150, ${splatFlash * 0.28})`;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('load', () => {
+    resize();
+    updateHUD();
+    if (rafId) cancelAnimationFrame(rafId);
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
